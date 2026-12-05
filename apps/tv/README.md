@@ -2,6 +2,8 @@
 
 A standalone native app for Android TV / NVIDIA Shield. No server: it talks to TMDB, your Stremio addons and your debrid service straight from the TV. Visual direction: *Zylo – Design System & Android TV UI Guidelines* and the concept image.
 
+Zylo uses the Trakt API but is not endorsed or certified by Trakt. See the [privacy policy](../../PRIVACY.md).
+
 ## Connecting your services
 
 Everything is set up on the TV, under **Settings** (the gear in the top bar). A new install walks you through the main ones. Typing is easiest with the Google TV app's keyboard on your phone, and anything long (addon links) can be sent from your phone instead.

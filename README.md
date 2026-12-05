@@ -2,6 +2,8 @@
 
 One interface. Your entire media world.
 
+Zylo uses the Trakt API but is not endorsed or certified by Trakt. See the [privacy policy](PRIVACY.md).
+
 Self-hosted media discovery, tracking and playback. Built so far: **Phase 1, Core** (accounts, profiles, settings, Docker stack), **Phase 2, Metadata** (TMDB search, film and series pages, seasons and episodes, optional TheTVDB episode orders) **Phase 3, Trakt** (per-profile history, ratings, watchlist and lists, synced both ways) **Phase 4, Addons** (Stremio-compatible addons: streams on film and episode pages, addon catalogues on the home page) **Phase 5, Playback** (built-in player, automatic source choice, resume on any device, Continue watching, Trakt scrobbling, subtitles) and **Phase 6, Debrid** (TorBox, Real-Debrid and Premiumize play torrent sources as ordinary links) and **Phase 7, Anime** (AniList and MyAnimeList lists, kept up to date as you watch). The full plan is in the master specification.
 
 ## Run it
