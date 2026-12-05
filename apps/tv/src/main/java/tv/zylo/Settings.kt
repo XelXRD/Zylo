@@ -163,6 +163,8 @@ fun SettingsGate(store: Store, nav: Nav, content: @Composable () -> Unit) {
   }
 }
 
+private val OPEN_STEPS = listOf(500L, 1_000L, 2_000L, 3_000L, 5_000L)
+
 @Composable
 private fun Header(title: String, text: String) = Column(Modifier.padding(bottom = 8.dp)) {
   Text(title, style = MaterialTheme.typography.displaySmall)
@@ -173,6 +175,11 @@ private fun Header(title: String, text: String) = Column(Modifier.padding(bottom
 private fun Playback(store: Store) = Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
   Header("Playback", "Previews while you browse, which source Play picks, subtitles and audio.")
   Group("Previews")
+  var openDelay by remember { mutableLongStateOf(store.openDelay) }
+  Choice("Card open delay", "How long you rest on a title before its card grows and shows more. Longer makes moving through rows easier.", "%.1f s".format(openDelay / 1000f).replace(".0 ", " ")) {
+    openDelay = OPEN_STEPS[(OPEN_STEPS.indexOf(openDelay) + 1) % OPEN_STEPS.size]
+    store.openDelay = openDelay
+  }
   Toggle("Trailer previews", "Play a muted trailer when you rest on a title.", store.previews) { store.previews = !store.previews }
   Toggle("Trailer sound", "Play preview trailers with sound instead of muted.", store.trailerSound) { store.trailerSound = !store.trailerSound }
   Group("Sources")

@@ -140,9 +140,9 @@ fun RowsPage(store: Store, s: RowsState, nav: Nav, restore: Boolean, hero: Boole
       s.expanded = null
       if (k == null) return@collectLatest
       // Passing along a row costs nothing: a card only opens, and loads its artwork, once focus stops on it.
-      delay(Z.OpenDelay)
+      delay(store.openDelay)
       s.opened = k
-      delay(Z.PreviewDelay - Z.OpenDelay)
+      delay(Z.PreviewAfterOpen)
       s.expanded = k
     }
   }

@@ -239,6 +239,11 @@ class Store(private val open: (String) -> SharedPreferences) {
     get() = trailerSoundState.value
     set(v) { trailerSoundState.value = v; g.edit().putBoolean("trailerSound", v).apply() }
 
+  /** How long focus rests on a row card before it opens wide, in ms (Alex, 5 Dec: 300 ms opened while still navigating). */
+  var openDelay: Long
+    get() = g.getLong("openDelay", 1_000L)
+    set(v) = g.edit().putLong("openDelay", v).apply()
+
   /** Zylo's sound with the opening animation (on a cold start). */
   var introSound: Boolean
     get() = g.getBoolean("introSound", true)
