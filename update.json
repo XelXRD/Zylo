@@ -1,5 +1,5 @@
 {
-  "version": "0.36.0",
-  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.36.0.apk",
-  "notes": "What's new in 0.36.0 — Smoother menus\n\n• Moving around Home, Discover and My Lists is much quicker on every device.\n• Every row is now the same size, so the page no longer jumps as you move between rows.\n• The title you're on opens into its wide picture once you stop on it, so scrolling along a row stays quick.\n• Trailers wait a moment longer before they start: just under a second on a row, a second and a half in the featured title.\n• A smaller, faster app: the download is about a third of the size it was."
+  "version": "0.36.1",
+  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.36.1.apk",
+  "notes": "What's new in 0.36.1\n\n• Choose how long you rest on a title before it opens into its wide picture: Settings › Playback › Card open delay (half a second to 5 seconds, 1 second by default). Rows no longer grow while you're still moving along them."
 }
