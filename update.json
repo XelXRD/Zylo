@@ -1,5 +1,5 @@
 {
-  "version": "0.37.3",
-  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.37.3.apk",
-  "notes": "What's new in 0.37.3\n\n• Watch History in My Lists is now two rows: Films and Series, each most recently watched first."
+  "version": "0.38.0",
+  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.38.0.apk",
+  "notes": "What's new in 0.38.0\n\n• My Lists is organised into Series, Films, Your Lists and Featured (plus Anime when connected). Series and Films show your Trakt watchlist, library and history, then what's trending, popular and most watched on Trakt.\n• Featured: Trakt's most-liked public lists, from IMDb's top rated to the Marvel films in order.\n• Rows load as you reach them, so big Trakt accounts open straight away.\n• Hold OK on any title for See All, or Pin to Home to put that row on your Home screen.\n• Fixed rows sometimes going missing while My Lists loaded."
 }
