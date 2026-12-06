@@ -138,7 +138,7 @@ object Trakt {
   }
 
   fun disconnect(store: Store) {
-    listOf("trakt_access", "trakt_refresh", "trakt_user").forEach { store.put(it, "") }
+    listOf("trakt_access", "trakt_refresh", "trakt_user", "trakt_library").forEach { store.put(it, "") }
     store.setTraktWatched(emptySet())
   }
 
@@ -153,6 +153,28 @@ object Trakt {
   }.distinct()
 
   fun watchlist(store: Store) = refs(JSONArray(paged(store, "/sync/watchlist")))
+
+  /** Films and series you've watched, most recently watched first, each once however many times or episodes. */
+  fun watchHistory(store: Store) = refs(JSONArray(
+    (arr(call(store, "/sync/watched/movies")).objects().map { it.put("type", "movie") } +
+      arr(call(store, "/sync/watched/shows?extended=noseasons")).objects().map { it.put("type", "show") })
+      .sortedByDescending { it.optString("last_watched_at") }))
+
+  /** Your Trakt library (its API still calls it the collection), most recently added first. */
+  fun library(store: Store) = refs(JSONArray(
+    (arr(call(store, "/sync/collection/movies")).objects().map { it.put("type", "movie") } +
+      arr(call(store, "/sync/collection/shows")).objects().map { it.put("type", "show") })
+      .sortedByDescending { it.optString("collected_at").ifEmpty { it.optString("last_collected_at") } }))
+
+  /** Item keys ("movie123") in your library, as of the last sync plus anything added or removed here since. */
+  fun inLibrary(store: Store, item: Item) = item.key in strings(JSONArray(store.str("trakt_library").ifEmpty { "[]" }))
+
+  fun setInLibrary(store: Store, item: Item, add: Boolean) {
+    val keys = strings(JSONArray(store.str("trakt_library").ifEmpty { "[]" })).toSet()
+    store.put("trakt_library", JSONArray((if (add) keys + item.key else keys - item.key).toList()).toString())
+    if (connected(store)) Outbox.add(store, item.title + if (add) " added to library" else " removed from library",
+      JSONObject().put("service", "trakt").put("path", if (add) "/sync/collection" else "/sync/collection/remove").put("body", body(item, null, null)))
+  }
 
   fun recommendations(store: Store) =
     (refs(arr(call(store, "/recommendations/movies?limit=20&ignore_collected=true")), "movie") + refs(arr(call(store, "/recommendations/shows?limit=20&ignore_collected=true")), "show")).shuffled()
@@ -226,6 +248,7 @@ object Trakt {
       }
       store.setTraktWatched(watched)
       store.put("trakt_shows", JSONArray(recent.objects().sortedByDescending { it.optLong("at") }.take(60)).toString())
+      runCatching { store.put("trakt_library", JSONArray(library(store).map { "${it.type}${it.tmdb}" }).toString()) }
       val episodes = watched.count { it.startsWith("tv:") }
 
       // Paused elsewhere: shows up in Continue Watching, unless Zylo has a newer position.

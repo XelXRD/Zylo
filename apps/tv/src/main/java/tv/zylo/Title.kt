@@ -173,6 +173,7 @@ fun TitlePage(store: Store, item: Item, nav: Nav) {
           Row(Modifier.padding(top = 20.dp).onFocusChanged { if (it.hasFocus) scope.launch { scroll.animateScrollTo(0) } }, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ZButton(playLabel, { nav.push(Screen.Sources(item, playSeason, playEpisode, autoplay = true)) }, Modifier.focusMemory(focus, "play", default = true), primary = true, icon = Icons.Filled.PlayArrow)
             MyListButton(store, item, Modifier.focusMemory(focus, "list"))
+            if (Trakt.connected(store)) LibraryButton(store, item, Modifier.focusMemory(focus, "library"))
             if (!tv) {
               val watched = remember(tick) { store.watched(progressKey(item, null, null)) }
               ZButton(if (watched) "Watched" else "Mark as Watched", {

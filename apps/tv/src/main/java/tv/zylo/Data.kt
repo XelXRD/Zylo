@@ -489,11 +489,15 @@ fun homeRows(store: Store): List<RowSpec> {
   ) + popular
 }
 
-/** My Lists: one row per list. Zylo's own, your Trakt watchlist and lists (yours and liked), anime tracker lists. */
+/** My Lists: one row per list. Zylo's own, your Trakt watchlist, history, library and lists (yours and liked), anime tracker lists. */
 fun myListRows(store: Store): List<RowSpec> {
   val trakt = if (Trakt.connected(store)) {
-    val seen = mutableSetOf("My List", "Trakt Watchlist")
-    listOf(RowSpec("Trakt Watchlist", "", null) { Trakt.items(it, Trakt.watchlist(store), 200) }) +
+    val seen = mutableSetOf("My List", "Trakt Watchlist", "Watch History", "Trakt Library")
+    listOf(
+      RowSpec("Trakt Watchlist", "", null) { Trakt.items(it, Trakt.watchlist(store), 200) },
+      RowSpec("Watch History", "", null) { Trakt.items(it, Trakt.watchHistory(store), 200) },
+      RowSpec("Trakt Library", "", null) { Trakt.items(it, Trakt.library(store), 200) },
+    ) +
       runCatching { Trakt.lists(store) }.getOrDefault(emptyList()).map { l ->
         // Row titles must be unique (a liked list can share a name with one of yours).
         val title = if (seen.add(l.name)) l.name else "${l.name} · ${l.user}"

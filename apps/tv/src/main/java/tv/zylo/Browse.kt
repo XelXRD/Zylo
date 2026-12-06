@@ -305,6 +305,14 @@ fun MyListButton(store: Store, item: Item, modifier: Modifier) {
   if (choosing) SaveTo(store, item) { saved -> choosing = false; if (saved != null) inList = saved }
 }
 
+/** Add to (or take out of) your Trakt library. Only shown with Trakt connected. */
+@Composable
+fun LibraryButton(store: Store, item: Item, modifier: Modifier) {
+  var inLibrary by remember(item) { mutableStateOf(Trakt.inLibrary(store, item)) }
+  ZButton(if (inLibrary) "In Library" else "Add to Library", { inLibrary = !inLibrary; Trakt.setInLibrary(store, item, inLibrary) }, modifier,
+    icon = if (inLibrary) Icons.Filled.Check else Icons.Filled.Add)
+}
+
 @Composable
 private fun SaveTo(store: Store, item: Item, close: (saved: Boolean?) -> Unit) = androidx.compose.ui.window.Dialog(onDismissRequest = { close(null) }) {
   var watchlist by remember { mutableStateOf<Boolean?>(null) }

@@ -39,7 +39,7 @@ Needs nothing from you: sports fixtures (ESPN), Skip Intro times (IntroDB, AniSk
 - **Rows** keep the focused title at the left; the row you're on sits in the middle of the screen; Up and Down keep your position; every row ends in **Show More**.
 - **Movies, Series and Anime** grids with Popular / Top Rated / New and genre filters. Anime series live only in the Anime section.
 - **Title pages:** Play / Resume (which picks a source or opens the list, as set in Settings › Playback), My List, Mark as Watched; the trailer plays behind the page; Episodes, Overview, Cast & Crew and More Like This tabs; thumbs up or down.
-- **My Lists:** every list as a row, like Home: Zylo's My List, your Trakt watchlist and lists, AniList / MyAnimeList lists. Long lists end in Show More, which opens the whole list as a grid.
+- **My Lists:** every list as a row, like Home: Zylo's My List, your Trakt watchlist, watch history, library and lists, AniList / MyAnimeList lists. Long lists end in Show More, which opens the whole list as a grid.
 - **Cast & crew pages:** everything a person has been in, with what you've seen ticked.
 - **One search** for films, series, anime, your live channels, the TV guide and today's fixtures.
 
@@ -86,7 +86,7 @@ Needs nothing from you: sports fixtures (ESPN), Skip Intro times (IntroDB, AniSk
 - Hidden on kids profiles.
 
 ### Your accounts
-- **Trakt:** watch history, progress and paused titles sync in; playback scrobbles; watchlist, your lists, ratings and Mark as Watched go back up. With Trakt connected, **My List** asks which Trakt list to save to (your watchlist or one of your lists).
+- **Trakt:** watch history, progress and paused titles sync in; playback scrobbles; watchlist, your lists, ratings and Mark as Watched go back up. With Trakt connected, **My List** asks which Trakt list to save to (your watchlist or one of your lists), and title pages get **Add to Library** for your Trakt library.
 - **AniList and MyAnimeList:** anime progress moves forward as you watch; their lists appear in My Lists.
 - **Profiles** with their own history, lists, sign-ins, languages and **pictures** (17 Zylo character avatars, or your initial); **kids profiles** filtered by rating (U, PG, 12, 15); **4-digit PINs** on grown-up profiles and on Settings from a kids profile.
 
