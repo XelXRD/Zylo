@@ -157,18 +157,27 @@ object Trakt {
     ids.optInt("tmdb").takeIf { it > 0 }?.let { Ref(kind, it) }
   }.distinct()
 
-  fun watchlist(store: Store) = refs(JSONArray(paged(store, "/sync/watchlist")))
+  /** [kind]: "movie" or "show" for one type only; null for both. */
+  fun watchlist(store: Store, kind: String? = null) = refs(JSONArray(paged(store, "/sync/watchlist" + (kind?.let { "/${it}s" } ?: ""))))
 
   /** Films ("movie") or series ("show") you've watched, most recently watched first, each once however many times or episodes. */
   fun watchHistory(store: Store, type: String) = refs(JSONArray(
     arr(call(store, if (type == "movie") "/sync/watched/movies" else "/sync/watched/shows?extended=noseasons")).objects()
       .map { it.put("type", type) }.sortedByDescending { it.optString("last_watched_at") }))
 
-  /** Your Trakt library (its API still calls it the collection), most recently added first. */
-  fun library(store: Store) = refs(JSONArray(
-    (arr(call(store, "/sync/collection/movies")).objects().map { it.put("type", "movie") } +
-      arr(call(store, "/sync/collection/shows")).objects().map { it.put("type", "show") })
+  /** Your Trakt library (its API still calls it the collection), most recently added first. [kind]: "movie", "show", or null for both. */
+  fun library(store: Store, kind: String? = null) = refs(JSONArray(
+    listOf("movie", "show").filter { kind == null || it == kind }.flatMap { k -> arr(call(store, "/sync/collection/${k}s")).objects().map { it.put("type", k) } }
       .sortedByDescending { it.optString("collected_at").ifEmpty { it.optString("last_collected_at") } }))
+
+  /**
+   * Trakt's public charts for [kind] ("movie" / "show"): "trending", "popular", or "watched/weekly" (monthly, yearly, all).
+   * Needs only the Client ID.
+   */
+  fun chart(store: Store, kind: String, what: String): List<Ref> {
+    val a = arr(call(store, "/${kind}s/$what?limit=40", auth = false))
+    return if (what == "popular") refs(a, kind) else refs(JSONArray(a.objects().map { it.put("type", kind) }))
+  }
 
   /** Item keys ("movie123") in your library, as of the last sync plus anything added or removed here since. */
   fun inLibrary(store: Store, item: Item) = item.key in strings(JSONArray(store.str("trakt_library").ifEmpty { "[]" }))
@@ -221,9 +230,9 @@ object Trakt {
 
   fun listItems(store: Store, l: TraktList) = refs(JSONArray(paged(store, "/users/${l.user}/lists/${l.id}/items/movie,show")))
 
-  /** Trakt's most-liked public lists short enough to finish (6–20 titles). Needs only the Client ID, no sign-in. */
-  fun popularLists(store: Store) = arr(call(store, "/lists/popular?limit=100", auth = false)).objects().mapNotNull { it.optJSONObject("list") }
-    .filter { it.optInt("item_count") in 6..20 }
+  /** Trakt's most-liked public lists with [sizes] titles (Watch Challenges: short enough to finish). Needs only the Client ID. */
+  fun popularLists(store: Store, sizes: IntRange = 6..20, limit: Int = 100) = arr(call(store, "/lists/popular?limit=$limit", auth = false)).objects().mapNotNull { it.optJSONObject("list") }
+    .filter { it.optInt("item_count") in sizes }
     .mapNotNull { o -> o.optJSONObject("ids")?.optInt("trakt")?.takeIf { it > 0 }?.let { TraktList(o.optString("name"), o.optJSONObject("user")?.optString("username").orEmpty(), it.toString(), o.optInt("item_count")) } }
 
   fun publicListItems(store: Store, id: String) = refs(arr(call(store, "/lists/$id/items/movie,show?limit=100", auth = false)))
@@ -257,12 +266,24 @@ object Trakt {
   private fun counting(done: Int, more: Int) {
     val d = madeN.addAndGet(done)
     val m = toMakeN.addAndGet(more)
-    androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot { made.intValue = d; toMake.intValue = m }
+    // Straight into the global snapshot: rows count from several threads at once, and separate snapshots applied
+    // side by side conflicted, throwing inside whichever row's lookup lost (the row then went missing).
+    made.intValue = d
+    toMake.intValue = m
   }
   fun resetProgress() { madeN.set(0); toMakeN.set(0); counting(0, 0) }
 
   /** When each part of your Trakt account last changed. Null when Trakt can't be reached (saved rows are used as they are). */
   class Changes(val watchlist: String, val watchedFilms: String, val watchedSeries: String, val library: String, val lists: String)
+
+  private var changesAt = 0L
+  private var changesKept: Changes? = null
+
+  /** [changes], asked at most once a minute: each My Lists chip and Home ask for it. */
+  @Synchronized fun recentChanges(store: Store): Changes? {
+    if (changesKept == null || System.currentTimeMillis() - changesAt > 60_000) { changesKept = changes(store); changesAt = System.currentTimeMillis() }
+    return changesKept
+  }
 
   fun changes(store: Store): Changes? = runCatching {
     val a = JSONObject(call(store, "/sync/last_activities"))
@@ -305,8 +326,9 @@ object Trakt {
       JSONArray(items(t, refs(), 200, known, counted = true, missed = missed).map { it.toJson() }) to (missed.get() == 0)
     }.objects().map { Item.from(it) }
 
-  fun keptLists(store: Store, stamp: String?): List<TraktList> =
-    kept(store, "lists", stamp) { lists(store).let { (all, complete) -> JSONArray(all.map { l -> JSONObject().put("name", l.name).put("user", l.user).put("id", l.id).put("count", l.count).put("updated", l.updated) }) to complete } }
+  /** A saved set of lists: yours and the ones you've liked ("lists"), or Trakt's featured ones ("featured"). */
+  fun keptLists(store: Store, stamp: String?, name: String = "lists", fetch: () -> Pair<List<TraktList>, Boolean> = { lists(store) }): List<TraktList> =
+    kept(store, name, stamp) { fetch().let { (all, complete) -> JSONArray(all.map { l -> JSONObject().put("name", l.name).put("user", l.user).put("id", l.id).put("count", l.count).put("updated", l.updated) }) to complete } }
       .objects().map { TraktList(it.optString("name"), it.optString("user"), it.optString("id"), it.optInt("count"), it.optString("updated")) }
 
   // --- Sync: Trakt → Zylo ------------------------------------------------------------

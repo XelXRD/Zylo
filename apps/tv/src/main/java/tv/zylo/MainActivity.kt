@@ -89,7 +89,7 @@ class UiState(private val store: Store) {
   val discover = RowsState({ DISCOVER_ROWS })
   val browse = mapOf(Section.Movies to BrowseState("movie"), Section.Series to BrowseState("tv"), Section.Anime to BrowseState("tv", anime = true))
   val live = LiveState()
-  val myLists = RowsState({ myListRows(store) }, empty = "Nothing saved yet. Choose My List on any film or series to save it here.")
+  val myLists = MyListsState(store)
   val search = FocusMemory()
   val titles = HashMap<String, FocusMemory>()
   val content = FocusRequester() // the current page, so Down from the top bar always lands back in it
@@ -244,10 +244,7 @@ fun Main(store: Store, nav: Nav, ui: UiState) {
       when (val s = ui.section) {
         Section.Home -> RowsPage(store, ui.home, nav, restore, hero = true)
         Section.Discover -> RowsPage(store, ui.discover, nav, restore, title = "Discover", rowsFirst = false, extras = { DiscoverFront(store, nav, ui.discover) })
-        Section.MyList -> {
-          remember { ui.myLists.loadedFor = "" } // every visit: what you've saved since shows up
-          RowsPage(store, ui.myLists, nav, restore, title = "My Lists", traktProgress = true)
-        }
+        Section.MyList -> MyListsPage(store, ui.myLists, nav, restore)
         Section.Live -> LivePage(store, ui.live, nav, restore)
         else -> BrowsePage(store, ui.browse.getValue(s), nav, s.label, restore)
       }
@@ -271,7 +268,7 @@ fun TopNav(ui: UiState, nav: Nav) {
     ui.section = s
   }
   // Down from the top bar: the filter row on Movies, Series and Anime (Pick for Me lives there), else back into the page.
-  val down = Modifier.focusProperties { this.down = ui.browse[ui.section]?.chips ?: ui.content }
+  val down = Modifier.focusProperties { this.down = ui.browse[ui.section]?.chips ?: ui.myLists.chips.takeIf { ui.section == Section.MyList && ui.myLists.hasChips } ?: ui.content }
   Row(
     Modifier.fillMaxWidth()
       // A soft scroll-edge fade, not a bar: artwork stays visible behind the navigation.

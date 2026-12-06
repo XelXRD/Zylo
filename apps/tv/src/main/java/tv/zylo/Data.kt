@@ -214,7 +214,7 @@ class Store(private val open: (String) -> SharedPreferences) {
     g.edit().putString("profiles", JSONArray(list.map { JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("avatar", it.avatar).apply { it.kids?.let { k -> put("kids", k) } } }).toString()).apply()
 
   companion object {
-    private val PROFILE_KEYS = listOf("progress", "mylist", "trakt_", "status_trakt", "anilist_", "status_anilist", "mal_", "status_mal", "src:", "sublang", "audiolang", "anime_dub", "anime_off", "thumbs", "outbox", "synclog", "xc_favs", "xc_recent", "reminders", "lit:", "challenge_")
+    private val PROFILE_KEYS = listOf("progress", "mylist", "trakt_", "status_trakt", "anilist_", "status_anilist", "mal_", "status_mal", "src:", "sublang", "audiolang", "anime_dub", "anime_off", "home_pins", "thumbs", "outbox", "synclog", "xc_favs", "xc_recent", "reminders", "lit:", "challenge_")
     val AVATARS = listOf(0xFF9A4155, 0xFF2F6F73, 0xFFB7791F, 0xFF3D5A80, 0xFF6B8F71, 0xFF8C5A3C).map { it.toInt() }
 
     private fun profilesIn(g: SharedPreferences): List<Profile> =
@@ -470,7 +470,8 @@ class Tmdb(private val key: String) {
 
 /** A row of titles: a TMDB list path, or a custom loader (Trakt, anime trackers). */
 /** [ranked]: a Top 10, drawn with its rank beside each title. */
-class RowSpec(val title: String, val path: String, val type: String?, val ranked: Boolean = false, val load: ((Tmdb) -> List<Item>)? = null)
+/** [pin]: set on rows that can be pinned to Home (My Lists' rows), so Home can rebuild them. */
+class RowSpec(val title: String, val path: String, val type: String?, val ranked: Boolean = false, val pin: HomePin? = null, val load: ((Tmdb) -> List<Item>)? = null)
 
 /** A kids profile's Home: family and children's titles up to its rating (lists are filtered again in Tmdb.safe). */
 fun kidsRows(level: Int): List<RowSpec> {
@@ -493,7 +494,8 @@ fun homeRows(store: Store): List<RowSpec> {
     RowSpec("Recommended For You", "", null) { Trakt.items(it, Trakt.recommendations(store)) },
   ) else emptyList()
   val popular = if (store.str("trakt_client").isNotEmpty()) listOf(RowSpec("Popular on Trakt", "", null) { Trakt.items(it, Trakt.trending(store)) }) else emptyList()
-  return trakt + listOf(
+  // Rows you pinned from My Lists come first; a home row with the same name gives way to yours.
+  return (HomePins.specs(store) + trakt + listOf(
     // What everyone's watching today (TMDB trending, worldwide): ranked, no Show More.
     RowSpec("Top 10 Films Today", "", null, ranked = true) { it.list("/trending/movie/day", "movie").take(10) },
     RowSpec("Top 10 Series Today", "", null, ranked = true) { it.list("/trending/tv/day", "tv").take(10) },
@@ -505,33 +507,7 @@ fun homeRows(store: Store): List<RowSpec> {
     RowSpec("In Cinemas Now", "/movie/now_playing?region=GB", "movie"),
     RowSpec("New Episodes This Week", "/tv/on_the_air", "tv"),
     RowSpec("Top Rated Films", "/movie/top_rated", "movie"),
-  ) + popular
-}
-
-/** My Lists: one row per list. Zylo's own, your Trakt watchlist, history, library and lists (yours and liked), anime tracker lists. */
-fun myListRows(store: Store): List<RowSpec> {
-  val trakt = if (Trakt.connected(store)) {
-    // Saved on the TV: one call to Trakt says which rows changed since, and only those are fetched again.
-    Trakt.resetProgress()
-    val c = Trakt.changes(store)
-    val seen = mutableSetOf("My List", "Trakt Watchlist", "Watch History · Films", "Watch History · Series", "Trakt Library")
-    listOf(
-      RowSpec("Trakt Watchlist", "", null) { Trakt.keptItems(store, it, "watchlist", c?.watchlist) { Trakt.watchlist(store) } },
-      RowSpec("Watch History · Films", "", null) { Trakt.keptItems(store, it, "history-films", c?.watchedFilms) { Trakt.watchHistory(store, "movie") } },
-      RowSpec("Watch History · Series", "", null) { Trakt.keptItems(store, it, "history-series", c?.watchedSeries) { Trakt.watchHistory(store, "show") } },
-      RowSpec("Trakt Library", "", null) { Trakt.keptItems(store, it, "library", c?.library) { Trakt.library(store) } },
-    ) +
-      runCatching { Trakt.keptLists(store, c?.lists) }.getOrDefault(emptyList()).map { l ->
-        // Row titles must be unique (a liked list can share a name with one of yours).
-        val title = if (seen.add(l.name)) l.name else "${l.name} · ${l.user}"
-        // Its own updated_at, so a liked list someone else changed is fetched again too.
-        RowSpec(title, "", null) { Trakt.keptItems(store, it, "list_${l.user}_${l.id}", c?.let { l.updated }) { Trakt.listItems(store, l) } }
-      }
-  } else emptyList()
-  val anime = Anime.NAMES.filterKeys { store.showAnime && Anime.connected(store, it) }.flatMap { (t, name) ->
-    listOf(RowSpec("$name · Watching", "", null) { Anime.items(Dom.app, store, t, "watching") }, RowSpec("$name · Plan to Watch", "", null) { Anime.items(Dom.app, store, t, "planning") })
-  }
-  return listOf(RowSpec("My List", "", null) { store.myList }) + trakt + anime
+  ) + popular).distinctBy { it.title }
 }
 
 /** Rows by feel rather than genre. "Something Different" is a new genre each launch. */

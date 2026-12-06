@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -76,8 +77,11 @@ import java.util.Locale
 
 // --- Rows pages (Home, Discover) ---------------------------------------------------------------
 
-/** [empty]: what to say when every row comes back empty (default: TMDB couldn't be reached). */
-class RowsState(private val specs: () -> List<RowSpec>, private val hero: ((Tmdb) -> List<Item>)? = null, private val empty: String? = null) {
+/**
+ * [empty]: what to say when every row comes back empty (default: TMDB couldn't be reached). [lazy]: each row loads when
+ * the page reaches it (My Lists, where a big Trakt account has dozens of rows), not all of them up front.
+ */
+class RowsState(private val specs: () -> List<RowSpec>, private val hero: ((Tmdb) -> List<Item>)? = null, private val empty: String? = null, val lazy: Boolean = false) {
   var heroItems by mutableStateOf<List<Item>>(emptyList())
   private var heroPool = emptyList<Item>() // all the hero could show; a fresh 8 each launch and every 4 hours
 
@@ -101,12 +105,21 @@ class RowsState(private val specs: () -> List<RowSpec>, private val hero: ((Tmdb
   var focused by mutableStateOf<String?>(null) // card that has focus now
   var opened by mutableStateOf<String?>(null) // card that focus has rested on briefly: shown wide
   var expanded by mutableStateOf<String?>(null) // card that has been focused long enough to preview
+  var waiting by mutableStateOf<Set<String>>(emptySet()) // lazy rows not loaded yet this visit
 
   suspend fun load(t: Tmdb, key: String) = withContext(Dispatchers.IO) {
     loadedFor = key
     error = null
     val all = specs() // once: building them can mean a network call (Trakt lists)
     specsByTitle = all.associateBy { it.title }
+    if (lazy) {
+      // Every row at once, as it was last time (or a placeholder); each refreshes itself when the page reaches it.
+      val old = rows.toMap()
+      waiting = all.map { it.title }.toSet()
+      rows = all.map { it.title to (old[it.title] ?: emptyList()) }
+      if (all.isEmpty()) error = empty
+      return@withContext
+    }
     val got = all.map { spec ->
       async {
         spec.title to runCatching { spec.load?.invoke(t) ?: t.list(spec.path, spec.type) }.getOrElse {
@@ -123,11 +136,23 @@ class RowsState(private val specs: () -> List<RowSpec>, private val hero: ((Tmdb
     rows = full
     if (rows.isEmpty() && error == null) error = empty ?: "Couldn't reach TMDB. Check the internet connection."
   }
+
+  /** A lazy row, now that the page has reached it. A row that comes back empty is taken off the page. */
+  suspend fun loadRow(t: Tmdb, title: String) {
+    if (title !in waiting) return
+    val spec = specsByTitle[title] ?: return
+    val got = withContext(Dispatchers.IO) {
+      runCatching { spec.load?.invoke(t) ?: t.list(spec.path, spec.type) }.onFailure { android.util.Log.w("Zylo", "Row \"$title\" didn't load", it) }.getOrDefault(emptyList())
+    }
+    waiting = waiting - title
+    rows = if (got.isEmpty()) rows.filter { it.first != title } else rows.map { if (it.first == title) title to got else it }
+    if (rows.isEmpty() && waiting.isEmpty()) error = empty ?: "Couldn't reach TMDB. Check the internet connection."
+  }
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun RowsPage(store: Store, s: RowsState, nav: Nav, restore: Boolean, hero: Boolean = false, title: String? = null, rowsFirst: Boolean = true, traktProgress: Boolean = false, extras: (@Composable () -> Unit)? = null) {
+fun RowsPage(store: Store, s: RowsState, nav: Nav, restore: Boolean, hero: Boolean = false, title: String? = null, rowsFirst: Boolean = true, extras: (@Composable () -> Unit)? = null) {
   val key = store.tmdb
   LaunchedEffect(key) { if (s.loadedFor != key) s.load(Tmdb(key), key) }
   // The app stays open for days on a TV: new hero titles every 4 hours.
@@ -147,9 +172,9 @@ fun RowsPage(store: Store, s: RowsState, nav: Nav, restore: Boolean, hero: Boole
     }
   }
   RestoreFocus(s.focus, s.rows.isNotEmpty() && restore)
-  if (s.rows.isEmpty()) return if (s.error != null) Loading(s.error)
-    else if (traktProgress && Trakt.toMake.intValue > 0) FirstFetch(Trakt.made.intValue, Trakt.toMake.intValue)
-    else RowsSkeleton(top = if (hero) 440.dp else 120.dp)
+  // A lazy page keeps its title and extras (My Lists' chips) on screen while it starts, so they don't jump in later.
+  val holdPage = s.lazy && extras != null
+  if (s.rows.isEmpty() && !holdPage) return if (s.error != null) Loading(s.error) else RowsSkeleton(top = if (hero) 440.dp else 120.dp)
 
   // Continue Watching: what you stopped partway through, plus the next episode of each series you're watching.
   LaunchedEffect(hero) { if (hero) s.nextUps = withContext(Dispatchers.IO) { runCatching { nextUps(store, Tmdb(key)) }.getOrDefault(s.nextUps) } }
@@ -162,7 +187,7 @@ fun RowsPage(store: Store, s: RowsState, nav: Nav, restore: Boolean, hero: Boole
   // A thumbs down keeps a title out of the rows.
   val disliked = remember(s.rows) { Thumbs.disliked(store) }
   val rows = remember(mine, s.rows, disliked) { (if (mine.isNotEmpty()) listOf("My List" to mine) else emptyList()) + s.rows.map { (n, l) -> n to l.filter { it.key !in disliked } } }
-  s.order = rows.map { it.first }
+  s.order = rows.filter { it.second.isNotEmpty() }.map { it.first } // up/down skips rows still loading
   val featured = if (hero) s.heroItems.getOrNull(s.heroIndex.coerceIn(0, (s.heroItems.size - 1).coerceAtLeast(0))) else null
   // Focus in the hero keeps the page at the very top, so the hero is never cut off.
   LaunchedEffect(s.heroFocused, watching.size) { if (s.heroFocused) s.list.animateScrollToItem(0) }
@@ -197,6 +222,10 @@ fun RowsPage(store: Store, s: RowsState, nav: Nav, restore: Boolean, hero: Boole
       if (featured != null) item("hero") { Box(Modifier.graphicsLayer { alpha = firstAlpha(170.dp) }) { HeroInfo(store, s, featured, nav) } }
       if (watching.isNotEmpty()) item("continue") { ContinueRow(store, watching, s, nav) }
       if (hero) item("live") { LiveHome(store, s.focus, nav) }
+      if (holdPage && rows.isEmpty()) item("wait") {
+        if (s.error != null) Text(s.error!!, Modifier.padding(start = Z.Pad, top = 24.dp), style = MaterialTheme.typography.bodyLarge, color = Z.Text2)
+        else RowsSkeleton(top = 24.dp)
+      }
       items(rows, key = { it.first }) { (name, items) -> PosterRow(store, name, items, s, nav, default = rowsFirst && !hero && name == rows.first().first) }
     }
     }
@@ -206,16 +235,6 @@ fun RowsPage(store: Store, s: RowsState, nav: Nav, restore: Boolean, hero: Boole
 }
 
 /** Placeholder rows in the shape of what's loading. */
-/** My Lists' first visit with Trakt: every title is looked up once, then saved on the TV. */
-@Composable
-private fun FirstFetch(done: Int, of: Int) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-  Column(Modifier.width(480.dp)) {
-    Text("Bringing in your Trakt lists", style = MaterialTheme.typography.headlineSmall)
-    Text("This happens once. After this, only what's changed is fetched.", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium, color = Z.Text2)
-    ProgressBar(done.toFloat() / of, Modifier.padding(top = 20.dp))
-    Text("$done of $of titles", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelLarge, color = Z.Text2)
-  }
-}
 
 @Composable
 fun RowsSkeleton(top: androidx.compose.ui.unit.Dp) = Column(Modifier.fillMaxSize().padding(start = Z.Pad, top = top), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -326,6 +345,29 @@ fun LibraryButton(store: Store, item: Item, modifier: Modifier) {
     icon = if (inLibrary) Icons.Filled.Check else Icons.Filled.Add)
 }
 
+/**
+ * Hold OK on a title in a row: the whole row as a grid, and, for My Lists' rows, a place on Home. Pinned rows show on
+ * Home from its next visit.
+ */
+@Composable
+private fun RowMenu(store: Store, name: String, all: List<Item>, more: RowSpec?, pin: HomePin?, s: RowsState, nav: Nav, close: () -> Unit) = androidx.compose.ui.window.Dialog(onDismissRequest = close) {
+  var pinned by remember { mutableStateOf(pin != null && HomePins.has(store, pin.id)) }
+  val first = remember { FocusRequester() }
+  LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
+  Column(Modifier.width(440.dp).background(Z.Surface, Z.Large).padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Text(name, Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    ZButton("See All", { close(); nav.push(if (more != null) Screen.More(more.title, more.path, more.type) else Screen.Grid(name, all)) }, Modifier.fillMaxWidth().focusRequester(first))
+    if (pin != null) ZButton(if (pinned) "Remove from Home" else "Pin to Home", {
+      pinned = !pinned
+      HomePins.set(store, pin, pinned)
+      nav.ui.home.loadedFor = "" // Home rebuilds its rows next time it's opened
+      if (!pinned && s === nav.ui.home) s.rows = s.rows.filter { it.first != name } // taken off Home while on it: gone now
+      toast(Dom.app, if (pinned) "${pin.title} is on Home now" else "${pin.title} is off Home")
+      close()
+    }, Modifier.fillMaxWidth(), icon = if (pinned) Icons.Filled.Close else Icons.Filled.Add)
+  }
+}
+
 @Composable
 private fun SaveTo(store: Store, item: Item, close: (saved: Boolean?) -> Unit) = androidx.compose.ui.window.Dialog(onDismissRequest = { close(null) }) {
   var watchlist by remember { mutableStateOf<Boolean?>(null) }
@@ -395,6 +437,16 @@ fun latestReleases(t: Tmdb): List<Item> {
  */
 @Composable
 fun PosterRow(store: Store, name: String, items: List<Item>, s: RowsState, nav: Nav, default: Boolean) = Column {
+  // A lazy row loads (or refreshes what it showed last time) once the page comes near it.
+  if (s.lazy) LaunchedEffect(name) { s.loadRow(Tmdb(store.tmdb), name) }
+  if (items.isEmpty()) {
+    Text(name, Modifier.padding(start = Z.Pad, top = 10.dp), style = MaterialTheme.typography.titleLarge, color = Z.Text2)
+    Row(Modifier.padding(start = Z.Pad, top = 14.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+      repeat(8) { Skeleton(Modifier.width(RowCard * 2 / 3).height(RowCard)) }
+    }
+    return@Column
+  }
+  var menu by remember { mutableStateOf(false) }
   val more = s.specsByTitle[name]?.takeIf { it.load == null && it.path.isNotEmpty() }
   val ranked = s.specsByTitle[name]?.ranked == true
   // Rows that load a whole list (My Lists, your Trakt lists) show the first [RowCap]; Show More opens all of it as a grid.
@@ -430,7 +482,8 @@ fun PosterRow(store: Store, name: String, items: List<Item>, s: RowsState, nav: 
         if (ranked) Rank(i + 1, height, lit = lit)
         PreviewCard(
           store, item, wide = wide, height = height, trailer = trailer,
-          Modifier.sameColumn(s, name, i).focusMemory(s.focus, k, default && i == 0),
+          // Hold OK: this row's menu (see all of it, pin it to Home).
+          Modifier.sameColumn(s, name, i).focusMemory(s.focus, k, default && i == 0).okKeys({ nav.push(Screen.Title(item)) }, { menu = true }),
           onFocus = { f -> if (f) s.focused = k else if (s.focused == k) s.focused = null },
         ) { nav.push(Screen.Title(item)) }
       }
@@ -451,6 +504,7 @@ fun PosterRow(store: Store, name: String, items: List<Item>, s: RowsState, nav: 
     }
   }
   }
+  if (menu) RowMenu(store, name, all, more, s.specsByTitle[name]?.pin, s, nav) { menu = false }
   // What the focused title is, under the row (the card itself stays clean artwork). The space opens with focus; the words
   // follow once the card opens, so passing through loads nothing.
   if (active) {
@@ -722,8 +776,8 @@ fun BrowsePage(store: Store, b: BrowseState, nav: Nav, title: String, restore: B
 }
 
 @Composable
-fun Chip(label: String, selected: Boolean, onClick: () -> Unit) = Surface(
-  onClick,
+fun Chip(label: String, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) = Surface(
+  onClick, modifier,
   shape = ClickableSurfaceDefaults.shape(Z.Small),
   // Selected is a quiet red tint, not an outline (an outline reads as focus) and not a fill (red marks the one key action).
   colors = ClickableSurfaceDefaults.colors(

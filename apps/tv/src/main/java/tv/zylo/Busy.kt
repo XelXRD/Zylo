@@ -8,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -19,8 +18,10 @@ object Busy {
   val now = mutableStateListOf<String>()
 
   fun <T> run(label: String, block: () -> T): T {
-    Snapshot.withMutableSnapshot { now += label }
-    try { return block() } finally { Snapshot.withMutableSnapshot { now.remove(label) } }
+    // Straight into the global snapshot: jobs start and end on several threads at once, and separate snapshots
+    // applied side by side could conflict and throw out of the job itself.
+    now += label
+    try { return block() } finally { now.remove(label) }
   }
 }
 
