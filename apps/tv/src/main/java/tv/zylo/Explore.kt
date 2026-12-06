@@ -61,7 +61,7 @@ object Keywords {
 /** Raw TMDB results with their genre ids (cards don't keep them), kids-profile safe. */
 fun rawList(t: Tmdb, path: String, type: String?): List<Pair<Item, JSONObject>> {
   val got = t.get(path).optJSONArray("results")?.objects().orEmpty()
-    .filter { Tmdb.keepsAnime(path) || !Tmdb.animeSeries(it, type) }.mapNotNull { o -> Tmdb.item(o, type)?.let { it to o } }.distinctBy { it.first.key }
+    .filter { if (Tmdb.noAnime) !Tmdb.japaneseAnimation(it) else Tmdb.keepsAnime(path) || !Tmdb.animeSeries(it, type) }.mapNotNull { o -> Tmdb.item(o, type)?.let { it to o } }.distinctBy { it.first.key }
   val safe = t.safe(got.map { it.first }).map { it.key }.toSet()
   return got.filter { it.first.key in safe }
 }

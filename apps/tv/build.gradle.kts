@@ -13,8 +13,8 @@ android {
     applicationId = "tv.zylo"
     minSdk = 24
     targetSdk = 36
-    versionCode = 51
-    versionName = "0.37.0"
+    versionCode = 52
+    versionName = "0.37.1"
     // Where Zylo looks for updates: a public GitHub repo's releases ("owner/repo") or a JSON file link. Empty: no checks.
     buildConfigField("String", "UPDATE_FEED", "\"${project.findProperty("zylo.updates") ?: ""}\"")
   }
@@ -45,6 +45,9 @@ dependencies {
   implementation("androidx.media3:media3-exoplayer:1.8.0")
   implementation("androidx.media3:media3-exoplayer-hls:1.8.0")
   implementation("androidx.media3:media3-ui:1.8.0")
+  // FFmpeg audio decoders (DTS, TrueHD, AC-3/E-AC-3, MP2…) for when the TV has none and can't pass the sound through.
+  // Media3 doesn't publish its FFmpeg extension; Jellyfin builds it, versioned to match. Keep it in step with media3.
+  implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.8.0+1")
   implementation("io.coil-kt:coil-compose:2.7.0")
   implementation("com.squareup.okhttp3:okhttp:4.12.0") // already pulled in by Coil
   implementation("com.google.zxing:core:3.5.3") // QR codes for signing in from a phone

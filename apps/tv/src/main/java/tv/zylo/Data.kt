@@ -209,7 +209,7 @@ class Store(private val open: (String) -> SharedPreferences) {
     g.edit().putString("profiles", JSONArray(list.map { JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("avatar", it.avatar).apply { it.kids?.let { k -> put("kids", k) } } }).toString()).apply()
 
   companion object {
-    private val PROFILE_KEYS = listOf("progress", "mylist", "trakt_", "status_trakt", "anilist_", "status_anilist", "mal_", "status_mal", "src:", "sublang", "audiolang", "anime_dub", "thumbs", "outbox", "synclog", "xc_favs", "xc_recent", "reminders", "lit:", "challenge_")
+    private val PROFILE_KEYS = listOf("progress", "mylist", "trakt_", "status_trakt", "anilist_", "status_anilist", "mal_", "status_mal", "src:", "sublang", "audiolang", "anime_dub", "anime_off", "thumbs", "outbox", "synclog", "xc_favs", "xc_recent", "reminders", "lit:", "challenge_")
     val AVATARS = listOf(0xFF9A4155, 0xFF2F6F73, 0xFFB7791F, 0xFF3D5A80, 0xFF6B8F71, 0xFF8C5A3C).map { it.toInt() }
 
     private fun profilesIn(g: SharedPreferences): List<Profile> =
@@ -277,6 +277,11 @@ class Store(private val open: (String) -> SharedPreferences) {
   var animeDubs: Boolean
     get() = str("anime_dub") == "1"
     set(v) = put("anime_dub", if (v) "1" else "")
+
+  /** Off: no Anime section, and anime (Japanese animation, films too) is kept out of every list (each profile has its own). */
+  var showAnime: Boolean
+    get() = str("anime_off") != "1"
+    set(v) { put("anime_off", if (v) "" else "1"); Tmdb.noAnime = !v }
 
   var subLang: String
     get() = str("sublang")
@@ -361,7 +366,7 @@ class Tmdb(private val key: String) {
   }
 
   fun list(path: String, type: String?) = safe(get(path).optJSONArray("results")?.objects()
-    ?.filter { keepsAnime(path) || !animeSeries(it, type) }?.mapNotNull { item(it, type) }?.distinctBy { it.key }.orEmpty())
+    ?.filter { if (noAnime) !japaneseAnimation(it) else keepsAnime(path) || !animeSeries(it, type) }?.mapNotNull { item(it, type) }?.distinctBy { it.key }.orEmpty())
 
   /** On a kids profile, only titles rated at or below its level. Every list goes through here, so rows, search and browse all agree. */
   fun safe(items: List<Item>): List<Item> = if (Ratings.max == null) items else runBlocking(Dispatchers.IO) {
@@ -400,9 +405,18 @@ class Tmdb(private val key: String) {
 
     fun cached(item: Item): JSONObject? = cache["${item.type}:${item.id}"]
 
-    /** Anime series (Japanese animation) belong in the Anime section only (Alex, 8 Nov): kept out of other TV lists. */
-    fun animeSeries(o: JSONObject, type: String?) = (type ?: o.optString("media_type")) == "tv" && o.optString("original_language") == "ja" &&
+    /** Settings > Playback > Show anime, off for this profile. Set at launch and when changed; the top bar watches it. */
+    private val noAnimeState = androidx.compose.runtime.mutableStateOf(false)
+    var noAnime: Boolean
+      get() = noAnimeState.value
+      set(v) { noAnimeState.value = v }
+
+    /** A list result that's Japanese animation (film or series). */
+    fun japaneseAnimation(o: JSONObject) = o.optString("original_language") == "ja" &&
       o.optJSONArray("genre_ids")?.let { g -> (0 until g.length()).any { g.optInt(it) == 16 } } == true
+
+    /** Anime series (Japanese animation) belong in the Anime section only (Alex, 8 Nov): kept out of other TV lists. */
+    fun animeSeries(o: JSONObject, type: String?) = (type ?: o.optString("media_type")) == "tv" && japaneseAnimation(o)
 
     /** Lists that may show anime series: the Anime section and anime quiz (Japanese-only queries), search, "more like this". */
     fun keepsAnime(path: String) = "with_origin_country=JP" in path || "with_original_language=ja" in path || path.startsWith("/search/") ||
@@ -492,19 +506,23 @@ fun homeRows(store: Store): List<RowSpec> {
 /** My Lists: one row per list. Zylo's own, your Trakt watchlist, history, library and lists (yours and liked), anime tracker lists. */
 fun myListRows(store: Store): List<RowSpec> {
   val trakt = if (Trakt.connected(store)) {
+    // Saved on the TV: one call to Trakt says which rows changed since, and only those are fetched again.
+    Trakt.resetProgress()
+    val c = Trakt.changes(store)
     val seen = mutableSetOf("My List", "Trakt Watchlist", "Watch History", "Trakt Library")
     listOf(
-      RowSpec("Trakt Watchlist", "", null) { Trakt.items(it, Trakt.watchlist(store), 200) },
-      RowSpec("Watch History", "", null) { Trakt.items(it, Trakt.watchHistory(store), 200) },
-      RowSpec("Trakt Library", "", null) { Trakt.items(it, Trakt.library(store), 200) },
+      RowSpec("Trakt Watchlist", "", null) { Trakt.keptItems(store, it, "watchlist", c?.watchlist) { Trakt.watchlist(store) } },
+      RowSpec("Watch History", "", null) { Trakt.keptItems(store, it, "history", c?.history) { Trakt.watchHistory(store) } },
+      RowSpec("Trakt Library", "", null) { Trakt.keptItems(store, it, "library", c?.library) { Trakt.library(store) } },
     ) +
-      runCatching { Trakt.lists(store) }.getOrDefault(emptyList()).map { l ->
+      runCatching { Trakt.keptLists(store, c?.lists) }.getOrDefault(emptyList()).map { l ->
         // Row titles must be unique (a liked list can share a name with one of yours).
         val title = if (seen.add(l.name)) l.name else "${l.name} · ${l.user}"
-        RowSpec(title, "", null) { Trakt.items(it, Trakt.listItems(store, l), 200) }
+        // Its own updated_at, so a liked list someone else changed is fetched again too.
+        RowSpec(title, "", null) { Trakt.keptItems(store, it, "list_${l.user}_${l.id}", c?.let { l.updated }) { Trakt.listItems(store, l) } }
       }
   } else emptyList()
-  val anime = Anime.NAMES.filterKeys { Anime.connected(store, it) }.flatMap { (t, name) ->
+  val anime = Anime.NAMES.filterKeys { store.showAnime && Anime.connected(store, it) }.flatMap { (t, name) ->
     listOf(RowSpec("$name · Watching", "", null) { Anime.items(Dom.app, store, t, "watching") }, RowSpec("$name · Plan to Watch", "", null) { Anime.items(Dom.app, store, t, "planning") })
   }
   return listOf(RowSpec("My List", "", null) { store.myList }) + trakt + anime

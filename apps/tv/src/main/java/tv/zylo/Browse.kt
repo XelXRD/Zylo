@@ -127,7 +127,7 @@ class RowsState(private val specs: () -> List<RowSpec>, private val hero: ((Tmdb
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun RowsPage(store: Store, s: RowsState, nav: Nav, restore: Boolean, hero: Boolean = false, title: String? = null, rowsFirst: Boolean = true, extras: (@Composable () -> Unit)? = null) {
+fun RowsPage(store: Store, s: RowsState, nav: Nav, restore: Boolean, hero: Boolean = false, title: String? = null, rowsFirst: Boolean = true, traktProgress: Boolean = false, extras: (@Composable () -> Unit)? = null) {
   val key = store.tmdb
   LaunchedEffect(key) { if (s.loadedFor != key) s.load(Tmdb(key), key) }
   // The app stays open for days on a TV: new hero titles every 4 hours.
@@ -147,7 +147,9 @@ fun RowsPage(store: Store, s: RowsState, nav: Nav, restore: Boolean, hero: Boole
     }
   }
   RestoreFocus(s.focus, s.rows.isNotEmpty() && restore)
-  if (s.rows.isEmpty()) return if (s.error != null) Loading(s.error) else RowsSkeleton(top = if (hero) 440.dp else 120.dp)
+  if (s.rows.isEmpty()) return if (s.error != null) Loading(s.error)
+    else if (traktProgress && Trakt.toMake.intValue > 0) FirstFetch(Trakt.made.intValue, Trakt.toMake.intValue)
+    else RowsSkeleton(top = if (hero) 440.dp else 120.dp)
 
   // Continue Watching: what you stopped partway through, plus the next episode of each series you're watching.
   LaunchedEffect(hero) { if (hero) s.nextUps = withContext(Dispatchers.IO) { runCatching { nextUps(store, Tmdb(key)) }.getOrDefault(s.nextUps) } }
@@ -204,6 +206,17 @@ fun RowsPage(store: Store, s: RowsState, nav: Nav, restore: Boolean, hero: Boole
 }
 
 /** Placeholder rows in the shape of what's loading. */
+/** My Lists' first visit with Trakt: every title is looked up once, then saved on the TV. */
+@Composable
+private fun FirstFetch(done: Int, of: Int) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+  Column(Modifier.width(480.dp)) {
+    Text("Bringing in your Trakt lists", style = MaterialTheme.typography.headlineSmall)
+    Text("This happens once. After this, only what's changed is fetched.", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyMedium, color = Z.Text2)
+    ProgressBar(done.toFloat() / of, Modifier.padding(top = 20.dp))
+    Text("$done of $of titles", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelLarge, color = Z.Text2)
+  }
+}
+
 @Composable
 fun RowsSkeleton(top: androidx.compose.ui.unit.Dp) = Column(Modifier.fillMaxSize().padding(start = Z.Pad, top = top), verticalArrangement = Arrangement.spacedBy(16.dp)) {
   repeat(2) {

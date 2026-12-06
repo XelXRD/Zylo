@@ -22,7 +22,7 @@ import java.util.TimeZone
 /** A title Trakt pointed at, before TMDB fills in the artwork. */
 data class Ref(val type: String, val tmdb: Int)
 
-class TraktList(val name: String, val user: String, val id: String, val count: Int)
+class TraktList(val name: String, val user: String, val id: String, val count: Int, val updated: String = "")
 
 object Trakt {
   private const val API = "https://api.trakt.tv"
@@ -139,6 +139,7 @@ object Trakt {
 
   fun disconnect(store: Store) {
     listOf("trakt_access", "trakt_refresh", "trakt_user", "trakt_library").forEach { store.put(it, "") }
+    runCatching { keptDir(store).deleteRecursively() }
     store.setTraktWatched(emptySet())
   }
 
@@ -184,7 +185,7 @@ object Trakt {
   /** Your own lists and the lists you've liked (followed). */
   fun lists(store: Store): List<TraktList> {
     fun of(o: JSONObject?) = o?.let {
-      TraktList(it.optString("name"), it.optJSONObject("user")?.optJSONObject("ids")?.optString("slug") ?: "me", it.optJSONObject("ids")?.optString("trakt").orEmpty(), it.optInt("item_count"))
+      TraktList(it.optString("name"), it.optJSONObject("user")?.optJSONObject("ids")?.optString("slug") ?: "me", it.optJSONObject("ids")?.optString("trakt").orEmpty(), it.optInt("item_count"), it.optString("updated_at"))
     }
     val mine = arr(call(store, "/users/me/lists")).objects().mapNotNull { of(it) }
     val liked = runCatching { arr(call(store, "/users/likes/lists?limit=50")).objects().mapNotNull { of(it.optJSONObject("list")) } }.getOrDefault(emptyList())
@@ -224,11 +225,77 @@ object Trakt {
 
   fun publicListItems(store: Store, id: String) = refs(arr(call(store, "/lists/$id/items/movie,show?limit=100", auth = false)))
 
-  /** Turn refs into cards via TMDB (cached), a few at a time. */
-  fun items(t: Tmdb, refs: List<Ref>, max: Int = 60): List<Item> = runBlocking(Dispatchers.IO) {
+  /** Turn refs into cards via TMDB (cached), a few at a time. Cards already in [known] (by Item.key) are reused as they are. */
+  fun items(t: Tmdb, refs: List<Ref>, max: Int = 60, known: Map<String, Item> = emptyMap(), counted: Boolean = false): List<Item> = runBlocking(Dispatchers.IO) {
     val gate = Semaphore(6)
-    refs.take(max).map { r -> async { gate.withPermit { runCatching { t.details(r.type, r.tmdb).takeIf { Ratings.allows(Tmdb.certification(it)) }?.let { Tmdb.item(it, r.type) } }.getOrNull() } } }.awaitAll().filterNotNull()
+    val want = refs.take(max)
+    if (counted) counting(0, want.count { "${it.type}${it.tmdb}" !in known })
+    want.map { r ->
+      async {
+        known["${r.type}${r.tmdb}"] ?: gate.withPermit {
+          runCatching { t.details(r.type, r.tmdb).takeIf { Ratings.allows(Tmdb.certification(it)) && !(Tmdb.noAnime && isAnime(it)) }?.let { Tmdb.item(it, r.type) } }.getOrNull().also { if (counted) counting(1, 0) }
+        }
+      }
+    }.awaitAll().filterNotNull()
   }
+
+  // --- My Lists, kept on the TV between visits ----------------------------------------------
+  // Each Trakt row is saved with Trakt's change time for it (/sync/last_activities). A visit makes that one call and
+  // fetches only the rows that changed; even then, titles already saved skip TMDB. Only the first visit is slow.
+
+  /** Cards made so far, of how many, while My Lists is fetched with nothing saved yet. */
+  val made = androidx.compose.runtime.mutableIntStateOf(0)
+  val toMake = androidx.compose.runtime.mutableIntStateOf(0)
+  private val madeN = java.util.concurrent.atomic.AtomicInteger()
+  private val toMakeN = java.util.concurrent.atomic.AtomicInteger()
+  private fun counting(done: Int, more: Int) {
+    val d = madeN.addAndGet(done)
+    val m = toMakeN.addAndGet(more)
+    androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot { made.intValue = d; toMake.intValue = m }
+  }
+  fun resetProgress() { madeN.set(0); toMakeN.set(0); counting(0, 0) }
+
+  /** When each part of your Trakt account last changed. Null when Trakt can't be reached (saved rows are used as they are). */
+  class Changes(val watchlist: String, val history: String, val library: String, val lists: String)
+
+  fun changes(store: Store): Changes? = runCatching {
+    val a = JSONObject(call(store, "/sync/last_activities"))
+    fun at(vararg p: String) = p.joinToString("|") { path -> path.split('.').let { (k, f) -> a.optJSONObject(k)?.optString(f).orEmpty() } }
+    // Liked lists can change without your account changing, so the list of lists is fetched again at least daily.
+    val today = SimpleDateFormat("yyyy-MM-dd", Locale.UK).format(java.util.Date())
+    Changes(at("watchlist.updated_at", "movies.watchlisted_at", "shows.watchlisted_at"), at("movies.watched_at", "episodes.watched_at"),
+      at("movies.collected_at", "episodes.collected_at"), at("lists.updated_at", "lists.liked_at") + "|" + today)
+  }.getOrNull()
+
+  private fun keptDir(store: Store) = java.io.File(Dom.app.filesDir, "trakt/${store.profileId}")
+
+  /** The saved answer for [name] if it was saved at [stamp] (or Trakt can't say); otherwise [fetch], saved. Falls back to the saved one if fetch fails. */
+  private fun kept(store: Store, name: String, stamp: String?, fetch: (old: JSONArray?) -> JSONArray): JSONArray {
+    val f = java.io.File(keptDir(store), name.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".json")
+    val old = runCatching { JSONObject(f.readText()) }.getOrNull()
+    val oldItems = old?.optJSONArray("items")
+    if (oldItems != null && (stamp == null || old.optString("stamp") == stamp)) return oldItems
+    val got = runCatching { fetch(oldItems) }.getOrElse { return oldItems ?: throw it }
+    runCatching {
+      f.parentFile?.mkdirs()
+      val tmp = java.io.File(f.path + ".tmp")
+      tmp.writeText(JSONObject().put("stamp", stamp.orEmpty()).put("items", got).toString())
+      if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+    }
+    return got
+  }
+
+  /** A My Lists row: saved cards, or fetched again (new titles only through TMDB) when Trakt says it changed. */
+  fun keptItems(store: Store, t: Tmdb, name: String, stamp: String?, refs: () -> List<Ref>): List<Item> =
+    // Saved apart with anime off, so turning it off can't bring back cards saved while it was on.
+    kept(store, name + if (Tmdb.noAnime) "-noanime" else "", stamp) { old ->
+      val known = old?.objects()?.map { Item.from(it) }.orEmpty().associateBy { it.key }
+      JSONArray(items(t, refs(), 200, known, counted = true).map { it.toJson() })
+    }.objects().map { Item.from(it) }
+
+  fun keptLists(store: Store, stamp: String?): List<TraktList> =
+    kept(store, "lists", stamp) { JSONArray(lists(store).map { l -> JSONObject().put("name", l.name).put("user", l.user).put("id", l.id).put("count", l.count).put("updated", l.updated) }) }
+      .objects().map { TraktList(it.optString("name"), it.optString("user"), it.optString("id"), it.optInt("count"), it.optString("updated")) }
 
   // --- Sync: Trakt → Zylo ------------------------------------------------------------
 

@@ -1211,7 +1211,9 @@ fun LivePlayer(store: Store, s: LiveState, nav: Nav) {
     ExoPlayer.Builder(ctx).setMediaSourceFactory(DefaultMediaSourceFactory(ctx).setDataSourceFactory(DefaultHttpDataSource.Factory().setUserAgent(UA).setAllowCrossProtocolRedirects(true).setTransferListener(counter)))
       // Up to 90 s held ahead, so a short pause on live carries on where it stopped.
       .setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 90_000, 2_500, 5_000).build())
+      // FFmpeg for sound the TV can't decode (MP2 and AC-3 are common on broadcast channels).
       .setRenderersFactory(object : androidx.media3.exoplayer.DefaultRenderersFactory(ctx) {
+        init { setExtensionRendererMode(EXTENSION_RENDERER_MODE_ON) }
         override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink =
           androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setAudioProcessorChain(LiveCaptions.Chain(tap)).build()
       })

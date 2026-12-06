@@ -55,6 +55,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.DefaultTimeBar
@@ -510,7 +511,10 @@ fun PlayerPage(store: Store, s: Screen.Play, nav: Nav) {
   var view by remember { mutableStateOf<PlayerView?>(null) }
   val player = remember {
     val http = DefaultHttpDataSource.Factory().setUserAgent(UA).setAllowCrossProtocolRedirects(true).setDefaultRequestProperties(s.headers)
-    ExoPlayer.Builder(ctx).setMediaSourceFactory(DefaultMediaSourceFactory(ctx).setDataSourceFactory(http)).build().apply {
+    // The TV's own decoders (and passthrough to a receiver) first; FFmpeg only for sound the TV can't handle, which
+    // otherwise played with no audio at all.
+    ExoPlayer.Builder(ctx).setMediaSourceFactory(DefaultMediaSourceFactory(ctx).setDataSourceFactory(http))
+      .setRenderersFactory(DefaultRenderersFactory(ctx).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)).build().apply {
       // Addon subtitles ride along as extra text tracks; subtitles inside the file are found automatically.
       setMediaItem(MediaItem.Builder().setUri(s.url).setSubtitleConfigurations(s.subs.map { sub ->
         MediaItem.SubtitleConfiguration.Builder(Uri.parse(sub.url)).setMimeType(subtitleMime(sub.url)).setLanguage(sub.lang).setLabel(sub.label).build()
@@ -708,6 +712,17 @@ fun PlayerPage(store: Store, s: Screen.Play, nav: Nav) {
           if (!seeked && resumeAt != null && player.duration > 0) { seeked = true; player.seekTo((player.duration * resumeAt).toLong()) }
         }
         if (state == Player.STATE_ENDED && !dismissed) playNext()
+      }
+      // Sound in a format nothing here can play (not even FFmpeg): say so, rather than play on in silence.
+      override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+        if (played || error != null || !tracks.containsType(C.TRACK_TYPE_AUDIO) || tracks.isTypeSupported(C.TRACK_TYPE_AUDIO)) return
+        val fmt = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO }?.getTrackFormat(0)
+        val name = (fmt?.codecs ?: fmt?.sampleMimeType?.substringAfter('/'))?.uppercase() ?: "its"
+        player.stop()
+        error = PlayError("This TV can't play this file's sound", "The audio is in a format ($name) this TV can't decode. Another source usually has sound this TV can play.", "NO_AUDIO")
+        Attempts.lastFailed = true
+        view?.hideController()
+        view?.useController = false
       }
       // Frames are actually moving: only now does this source count as working.
       override fun onIsPlayingChanged(isPlaying: Boolean) {

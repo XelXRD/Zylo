@@ -135,6 +135,7 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     val store = Store(this)
     Ratings.max = store.profile.kids
+    Tmdb.noAnime = !store.showAnime
     // Keep the last crash's details (shown in Settings > About), then crash as normal.
     val previous = Thread.getDefaultUncaughtExceptionHandler()
     Thread.setDefaultUncaughtExceptionHandler { t, e ->
@@ -243,7 +244,7 @@ fun Main(store: Store, nav: Nav, ui: UiState) {
         Section.Discover -> RowsPage(store, ui.discover, nav, restore, title = "Discover", rowsFirst = false, extras = { DiscoverFront(store, nav, ui.discover) })
         Section.MyList -> {
           remember { ui.myLists.loadedFor = "" } // every visit: what you've saved since shows up
-          RowsPage(store, ui.myLists, nav, restore, title = "My Lists")
+          RowsPage(store, ui.myLists, nav, restore, title = "My Lists", traktProgress = true)
         }
         Section.Live -> LivePage(store, ui.live, nav, restore)
         else -> BrowsePage(store, ui.browse.getValue(s), nav, s.label, restore)
@@ -261,6 +262,8 @@ fun TopNav(ui: UiState, nav: Nav) {
   val active = ui.navActive
   // Opening the app: focus starts (and stays) on the current section in the top bar, not on the hero's Play.
   LaunchedEffect(Unit) { if (ui.stayInNav) { delay(120); runCatching { active.requestFocus() } } }
+  // Anime turned off while on the Anime page (Settings opens over it): back to Home.
+  LaunchedEffect(Tmdb.noAnime) { if (Tmdb.noAnime && ui.section == Section.Anime) ui.section = Section.Home }
   fun go(s: Section) {
     ui.stayInNav = true
     ui.section = s
@@ -279,7 +282,8 @@ fun TopNav(ui: UiState, nav: Nav) {
   ) {
     Box(Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) { Logo(28.dp) } // not a button
     Spacer(Modifier.width(20.dp))
-    Section.entries.filter { it != Section.Live || ui.profile.kids == null }.forEach { s -> // no live channels on a kids profile
+    // No live channels on a kids profile; no Anime with Show anime off.
+    Section.entries.filter { (it != Section.Live || ui.profile.kids == null) && (it != Section.Anime || !Tmdb.noAnime) }.forEach { s ->
       val selected = ui.section == s
       NavSurface({ go(s) }, down.then(if (selected) Modifier.focusRequester(active) else Modifier), selected) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {

@@ -218,11 +218,6 @@ private fun Playback(store: Store) = Column(Modifier.verticalScroll(rememberScro
     audio = it
     store.put("audiolang", it)
   }
-  var dubs by remember { mutableStateOf(store.animeDubs) }
-  Choice("Anime audio", "Dubbed: English-dubbed and dual-audio releases first, in your audio language. Original: Japanese audio with subtitles.", if (dubs) "Prefer dubs" else "Original + subtitles") {
-    dubs = !dubs
-    store.animeDubs = dubs
-  }
   var size by remember { mutableStateOf(SubStyle.size(store).first) }
   Choice("Subtitle size", "How big subtitles are in the player.", size) {
     size = SubStyle.SIZES[(SubStyle.SIZES.indexOfFirst { it.first == size } + 1) % SubStyle.SIZES.size].first
@@ -237,6 +232,19 @@ private fun Playback(store: Store) = Column(Modifier.verticalScroll(rememberScro
   Choice("Subtitle position", "Raised keeps them clear of burned-in captions and the TV's edge.", pos) {
     pos = SubStyle.POSITIONS[(SubStyle.POSITIONS.indexOfFirst { it.first == pos } + 1) % SubStyle.POSITIONS.size].first
     store.put("sub_pos", pos)
+  }
+  Group("Anime")
+  var anime by remember { mutableStateOf(store.showAnime) }
+  Toggle("Show anime", "Off: the Anime section is hidden and anime is kept out of rows, search and recommendations (each profile has its own).", anime) {
+    anime = !anime
+    store.showAnime = anime
+  }
+  if (anime) {
+    var dubs by remember { mutableStateOf(store.animeDubs) }
+    Choice("Anime audio", "Dubbed: English-dubbed and dual-audio releases first, in your audio language. Original: Japanese audio with subtitles.", if (dubs) "Prefer dubs" else "Original + subtitles") {
+      dubs = !dubs
+      store.animeDubs = dubs
+    }
   }
   Group("Opening")
   var intro by remember { mutableStateOf(store.introSound) }
