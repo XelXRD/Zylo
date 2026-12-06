@@ -31,8 +31,11 @@ object LiveSearch {
   @Volatile private var index: ChannelIndex? = null
   @Volatile private var indexedGuide: Guide? = null
 
-  /** Your channels (the Live TV page's, else the saved list) and the guide, loaded once. Call off the main thread. */
-  private fun prepare(live: LiveState): Pair<List<Channel>, ChannelIndex> {
+  /**
+   * Your channels (the Live TV page's, else the saved list) and the guide, loaded once. Call off the main thread.
+   * One at a time: a search typed while warm() is still loading waits for it instead of building a second copy.
+   */
+  @Synchronized private fun prepare(live: LiveState): Pair<List<Channel>, ChannelIndex> {
     val all = live.all.ifEmpty { channels ?: ChannelCache.load()?.third.orEmpty().also { channels = it } }
     Epg.load()
     val idx = index?.takeIf { it.all === all } ?: ChannelIndex(all).also { index = it }

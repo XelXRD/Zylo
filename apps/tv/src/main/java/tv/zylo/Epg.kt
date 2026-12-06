@@ -34,7 +34,8 @@ class Guide(val channels: Map<String, GuideChannel>, val programmes: Map<String,
   companion object {
     val EMPTY = Guide(emptyMap(), emptyMap())
     /** "Sky.Sports.Main.Event.HD.uk" → "Sky Sports Main Event HD". */
-    fun idName(id: String) = id.replace(Regex("\\.[a-z]{2}$"), "").replace('.', ' ')
+    private val COUNTRY = Regex("\\.[a-z]{2}$")
+    fun idName(id: String) = id.replace(COUNTRY, "").replace('.', ' ')
   }
 }
 
@@ -42,21 +43,28 @@ class Guide(val channels: Map<String, GuideChannel>, val programmes: Map<String,
  * A channel name reduced to what identifies it: "UK | Sky Sports Main Event FHD" and "Sky Sports Main Event HD" both
  * become "skysportsmainevent". Country tags and quality labels go; "+1" stays (it's a different channel).
  */
+// Compiled once: these run per channel, and big providers have tens of thousands.
+private val NON_ASCII = Regex("[^\\p{ASCII}]")
+private val TAG = Regex("^\\s*[\\[(|]?\\s*[a-z]{2,3}\\s*[\\])|:]\\s*")
+private val QUALITY = Regex("\\b(uhd|fhd|hd|sd|4k|8k|hevc|h265|raw|backup|vip|50fps|60fps|1080p|720p)\\b")
+private val NON_ALNUM = Regex("[^a-z0-9]")
+private val NON_ALNUM_RUN = Regex("[^a-z0-9]+")
+
 fun channelKey(name: String): String {
   // ᴴᴰ, ＦＨＤ, accents and the like → plain letters first; emoji and symbols go.
-  var n = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKD).replace(Regex("[^\\p{ASCII}]"), "").lowercase()
-    .replace(Regex("^\\s*[\\[(|]?\\s*[a-z]{2,3}\\s*[\\])|:]\\s*"), "") // "UK |", "[UK]", "UK:"
-    .replace(Regex("\\b(uhd|fhd|hd|sd|4k|8k|hevc|h265|raw|backup|vip|50fps|60fps|1080p|720p)\\b"), " ")
+  var n = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKD).replace(NON_ASCII, "").lowercase()
+    .replace(TAG, "") // "UK |", "[UK]", "UK:"
+    .replace(QUALITY, " ")
     .replace("+1", " plus1 ").replace("&", " and ")
-  n = n.replace(Regex("[^a-z0-9]"), "")
+  n = n.replace(NON_ALNUM, "")
   return n
 }
 
 private val NOISE = setOf("uk", "us", "gb", "ie", "hd", "fhd", "uhd", "sd", "4k", "tv", "the", "channel", "live", "vip", "raw", "hevc", "backup")
 
 /** A channel name's meaningful words: "UK | SKY SPORTS MAIN EVENT ᶠᴴᴰ" → sky, sports, main, event. */
-fun channelWords(name: String) = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKD).replace(Regex("[^\\p{ASCII}]"), "").lowercase()
-  .replace("+1", " plus1 ").replace("&", " and ").split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() && it !in NOISE }.toSet()
+fun channelWords(name: String) = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKD).replace(NON_ASCII, "").lowercase()
+  .replace("+1", " plus1 ").replace("&", " and ").split(NON_ALNUM_RUN).filter { it.isNotEmpty() && it !in NOISE }.toSet()
 
 /**
  * How alike two channel names are, 0…1: shared words (all of the shorter name's words found scores high) blended with
@@ -157,8 +165,8 @@ object Epg {
   lateinit var dir: File
   private val cache get() = File(dir, "guide.tsv.gz")
 
-  /** Loads the last downloaded guide from disk (quick; called on the way into Live TV). */
-  fun load() {
+  /** Loads the last downloaded guide from disk (quick; called on the way into Live TV). One at a time: callers wait and share it. */
+  @Synchronized fun load() {
     if (current !== Guide.EMPTY || !::dir.isInitialized || !cache.exists()) return
     runCatching {
       val chans = HashMap<String, GuideChannel>()
