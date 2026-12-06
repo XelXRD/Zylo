@@ -150,6 +150,8 @@ class MainActivity : ComponentActivity() {
     LiveCaptions.dir = filesDir
     LiveCaptions.load(store)
     TmdbDisk.dir = java.io.File(cacheDir, "tmdb").apply { mkdirs() }
+    // ponytail: 0.37.1 saved part-failed My Lists rows as complete; they lived here. Drop this line after a few releases.
+    java.io.File(filesDir, "trakt").takeIf { it.exists() }?.deleteRecursively()
     Trakt.io.launch { runCatching { TmdbDisk.prune() } }
     val ui = UiState(store)
     coil.Coil.setImageLoader(coil.ImageLoader.Builder(this).crossfade(220).build()) // artwork fades in rather than popping

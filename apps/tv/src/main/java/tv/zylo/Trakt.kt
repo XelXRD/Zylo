@@ -38,9 +38,13 @@ object Trakt {
 
   private fun headers(clientId: String) = mapOf("Content-Type" to "application/json", "trakt-api-version" to "2", "trakt-api-key" to clientId)
 
+  // A few Trakt calls at a time: My Lists asks for every list at once, and Trakt refuses (429) a burst that size.
+  private val trakt = java.util.concurrent.Semaphore(4)
+
   private fun call(store: Store, path: String, method: String = "GET", body: JSONObject? = null, auth: Boolean = true): String = try {
     val h = headers(store.str("trakt_client")) + if (auth) mapOf("Authorization" to "Bearer ${token(store)}") else emptyMap()
-    http("$API$path", method, h, body?.toString()?.toByteArray(), "application/json")
+    trakt.acquire()
+    try { http("$API$path", method, h, body?.toString()?.toByteArray(), "application/json") } finally { trakt.release() }
   } catch (e: HttpError) {
     throw when (e.code) {
       401 -> HttpError(401, "Trakt signed Zylo out. Connect it again in Settings > Integrations.")
@@ -182,14 +186,14 @@ object Trakt {
 
   fun trending(store: Store) = refs(arr(call(store, "/movies/trending?limit=20", auth = false)).objects().map { it.put("type", "movie") }.let(::JSONArray))
 
-  /** Your own lists and the lists you've liked (followed). */
-  fun lists(store: Store): List<TraktList> {
+  /** Your own lists and the lists you've liked (followed), and whether both came back (false: the liked ones failed). */
+  fun lists(store: Store): Pair<List<TraktList>, Boolean> {
     fun of(o: JSONObject?) = o?.let {
       TraktList(it.optString("name"), it.optJSONObject("user")?.optJSONObject("ids")?.optString("slug") ?: "me", it.optJSONObject("ids")?.optString("trakt").orEmpty(), it.optInt("item_count"), it.optString("updated_at"))
     }
     val mine = arr(call(store, "/users/me/lists")).objects().mapNotNull { of(it) }
-    val liked = runCatching { arr(call(store, "/users/likes/lists?limit=50")).objects().mapNotNull { of(it.optJSONObject("list")) } }.getOrDefault(emptyList())
-    return (mine + liked).filter { it.id.isNotEmpty() }
+    val liked = runCatching { paged(store, "/users/likes/lists", 100).mapNotNull { of(it.optJSONObject("list")) } }
+    return (mine + liked.getOrDefault(emptyList())).filter { it.id.isNotEmpty() } to liked.isSuccess
   }
 
   /** Thumbs up = 9/10, down = 3/10, null = rating removed. Through the Outbox, so it lands even offline. */
@@ -226,18 +230,21 @@ object Trakt {
   fun publicListItems(store: Store, id: String) = refs(arr(call(store, "/lists/$id/items/movie,show?limit=100", auth = false)))
 
   /** Turn refs into cards via TMDB (cached), a few at a time. Cards already in [known] (by Item.key) are reused as they are. */
-  fun items(t: Tmdb, refs: List<Ref>, max: Int = 60, known: Map<String, Item> = emptyMap(), counted: Boolean = false): List<Item> = runBlocking(Dispatchers.IO) {
-    val gate = Semaphore(6)
+  fun items(t: Tmdb, refs: List<Ref>, max: Int = 60, known: Map<String, Item> = emptyMap(), counted: Boolean = false, missed: java.util.concurrent.atomic.AtomicInteger? = null): List<Item> = runBlocking(Dispatchers.IO) {
     val want = refs.take(max)
     if (counted) counting(0, want.count { "${it.type}${it.tmdb}" !in known })
     want.map { r ->
       async {
-        known["${r.type}${r.tmdb}"] ?: gate.withPermit {
-          runCatching { t.details(r.type, r.tmdb).takeIf { Ratings.allows(Tmdb.certification(it)) && !(Tmdb.noAnime && isAnime(it)) }?.let { Tmdb.item(it, r.type) } }.getOrNull().also { if (counted) counting(1, 0) }
+        known["${r.type}${r.tmdb}"] ?: tmdbGate.withPermit {
+          runCatching { t.details(r.type, r.tmdb).takeIf { Ratings.allows(Tmdb.certification(it)) && !(Tmdb.noAnime && isAnime(it)) }?.let { Tmdb.item(it, r.type) } }
+            .onFailure { missed?.incrementAndGet() }.getOrNull().also { if (counted) counting(1, 0) }
         }
       }
     }.awaitAll().filterNotNull()
   }
+
+  // Shared by every row loading at once: six each, with a dozen rows, was enough for TMDB to start refusing.
+  private val tmdbGate = Semaphore(8)
 
   // --- My Lists, kept on the TV between visits ----------------------------------------------
   // Each Trakt row is saved with Trakt's change time for it (/sync/last_activities). A visit makes that one call and
@@ -267,19 +274,24 @@ object Trakt {
       at("movies.collected_at", "episodes.collected_at"), at("lists.updated_at", "lists.liked_at") + "|" + today)
   }.getOrNull()
 
-  private fun keptDir(store: Store) = java.io.File(Dom.app.filesDir, "trakt/${store.profileId}")
+  internal var keptRoot: () -> java.io.File = { java.io.File(Dom.app.filesDir, "trakt-rows") } // a temp folder in tests
+  private fun keptDir(store: Store) = java.io.File(keptRoot(), store.profileId)
 
-  /** The saved answer for [name] if it was saved at [stamp] (or Trakt can't say); otherwise [fetch], saved. Falls back to the saved one if fetch fails. */
-  private fun kept(store: Store, name: String, stamp: String?, fetch: (old: JSONArray?) -> JSONArray): JSONArray {
+  /**
+   * The saved answer for [name] if it was saved at [stamp] (or Trakt can't say); otherwise [fetch], saved. Falls back to
+   * the saved one if fetch fails. A fetch that only partly worked (complete = false) is saved without its stamp, so the
+   * next visit carries on from it, looking up only what's still missing.
+   */
+  internal fun kept(store: Store, name: String, stamp: String?, fetch: (old: JSONArray?) -> Pair<JSONArray, Boolean>): JSONArray {
     val f = java.io.File(keptDir(store), name.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".json")
     val old = runCatching { JSONObject(f.readText()) }.getOrNull()
     val oldItems = old?.optJSONArray("items")
     if (oldItems != null && (stamp == null || old.optString("stamp") == stamp)) return oldItems
-    val got = runCatching { fetch(oldItems) }.getOrElse { return oldItems ?: throw it }
+    val (got, complete) = runCatching { fetch(oldItems) }.getOrElse { return oldItems ?: throw it }
     runCatching {
       f.parentFile?.mkdirs()
       val tmp = java.io.File(f.path + ".tmp")
-      tmp.writeText(JSONObject().put("stamp", stamp.orEmpty()).put("items", got).toString())
+      tmp.writeText(JSONObject().put("stamp", if (complete) stamp.orEmpty() else "").put("items", got).toString())
       if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
     }
     return got
@@ -290,11 +302,12 @@ object Trakt {
     // Saved apart with anime off, so turning it off can't bring back cards saved while it was on.
     kept(store, name + if (Tmdb.noAnime) "-noanime" else "", stamp) { old ->
       val known = old?.objects()?.map { Item.from(it) }.orEmpty().associateBy { it.key }
-      JSONArray(items(t, refs(), 200, known, counted = true).map { it.toJson() })
+      val missed = java.util.concurrent.atomic.AtomicInteger()
+      JSONArray(items(t, refs(), 200, known, counted = true, missed = missed).map { it.toJson() }) to (missed.get() == 0)
     }.objects().map { Item.from(it) }
 
   fun keptLists(store: Store, stamp: String?): List<TraktList> =
-    kept(store, "lists", stamp) { JSONArray(lists(store).map { l -> JSONObject().put("name", l.name).put("user", l.user).put("id", l.id).put("count", l.count).put("updated", l.updated) }) }
+    kept(store, "lists", stamp) { lists(store).let { (all, complete) -> JSONArray(all.map { l -> JSONObject().put("name", l.name).put("user", l.user).put("id", l.id).put("count", l.count).put("updated", l.updated) }) to complete } }
       .objects().map { TraktList(it.optString("name"), it.optString("user"), it.optString("id"), it.optInt("count"), it.optString("updated")) }
 
   // --- Sync: Trakt → Zylo ------------------------------------------------------------

@@ -36,7 +36,7 @@ fun openStream(url: String): java.io.InputStream {
   return r.body!!.byteStream()
 }
 
-fun http(url: String, method: String = "GET", headers: Map<String, String> = emptyMap(), body: ByteArray? = null, type: String? = null, timeout: Int = 10_000, total: Long = 0): String {
+fun http(url: String, method: String = "GET", headers: Map<String, String> = emptyMap(), body: ByteArray? = null, type: String? = null, timeout: Int = 10_000, total: Long = 0, tries: Int = 3): String {
   val req = Request.Builder().url(url).header("User-Agent", UA).header("Accept", "application/json, text/plain, */*")
   headers.forEach { (k, v) -> req.header(k, v) }
   val rb = body?.toRequestBody(type?.toMediaTypeOrNull()) ?: if (method == "GET" || method == "DELETE") null else ByteArray(0).toRequestBody(null)
@@ -47,6 +47,11 @@ fun http(url: String, method: String = "GET", headers: Map<String, String> = emp
     val host = r.request.url.host
     // ponytail: reads the whole body; add a size cap if an addon ever sends something huge
     val text = r.body?.string() ?: ""
+    // Too many requests (TMDB, Trakt): wait as long as it asks (a few seconds at most), then try again.
+    if (code == 429 && tries > 0) {
+      Thread.sleep(((r.header("Retry-After")?.toLongOrNull() ?: 2L).coerceIn(1, 10)) * 1000)
+      return http(url, method, headers, body, type, timeout, total, tries - 1)
+    }
     if (code == 401) throw HttpError(code, "$host didn't accept the key (401).")
     // Say who refused: a Cloudflare block page and the addon itself need different fixes.
     val why = Regex("<title>(.*?)</title>", RegexOption.DOT_MATCHES_ALL).find(text)?.groupValues?.get(1)?.trim()?.take(80)
