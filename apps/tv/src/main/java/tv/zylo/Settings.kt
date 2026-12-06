@@ -440,7 +440,7 @@ private fun TraktCard(store: Store, connect: (String) -> Unit) {
     clientId.isNotEmpty() -> "Client ID saved. Sign in to sync your lists, watchlist and history."
     else -> "Lists you made or follow, your watchlist, watch history and scrobbling."
   }
-  fun enterClientId() = ask(ctx, "Trakt Client ID (trakt.tv > Settings > Your API Apps; not the Client Secret)", clientId) { entered ->
+  fun enterClientId() = ask(ctx, "Trakt Client ID (trakt.tv > Settings > Your API Apps; not the Client Secret)", clientId, phone = "Paste your Trakt Client ID (not the Client Secret). It goes straight to the TV.") { entered ->
     val id = entered.trim()
     when {
       id.isEmpty() -> return@ask
@@ -478,7 +478,7 @@ private fun AnimeCard(store: Store, t: String, name: String, connect: (String) -
   AccountRow(if (t == "anilist") "AL" else "MAL", name, if (connected) "Connected as ${store.str("${t}_user")} · finishing an anime episode updates your progress." else "Updates your anime progress and shows your lists in My Lists.",
     false, if (connected) "Connected" else "Not connected", if (connected) Z.Success else Z.Muted) {
     if (!connected) ZButton("Connect", {
-      ask(ctx, help, store.str("${t}_client")) { id ->
+      ask(ctx, help, store.str("${t}_client"), phone = "Paste your $name client ID. It goes straight to the TV.") { id ->
         if (id.isBlank()) return@ask
         store.put("${t}_client", id.trim())
         connect(if (t == "anilist") Anime.anilistUrl(id.trim()) else Anime.malUrl(store, id.trim()))
@@ -509,11 +509,11 @@ private fun MediaServers(store: Store, open: ((@Composable (close: () -> Unit) -
     AccountRow("JF", "Jellyfin", message ?: if (jellyfin != null) "Connected to ${jellyfin.name}." else "Your server's address, username and password.",
       message != null, when { busy -> "Checking…"; jellyfin != null -> "Connected"; else -> "Not connected" }, when { busy -> Z.Info; jellyfin != null -> Z.Success; else -> Z.Muted }) {
       if (jellyfin == null) ZButton("Connect", {
-        ask(ctx, "Jellyfin server address (e.g. 192.168.1.20:8096)", store.str("jf_last")) { address ->
+        ask(ctx, "Jellyfin server address (e.g. 192.168.1.20:8096)", store.str("jf_last"), phone = "Paste your Jellyfin server address.") { address ->
           if (address.isBlank()) return@ask
           store.put("jf_last", address.trim())
-          ask(ctx, "Jellyfin username", "") { user ->
-            ask(ctx, "Jellyfin password", "", secret = true) { password ->
+          ask(ctx, "Jellyfin username", "", phone = "Type your Jellyfin username.") { user ->
+            ask(ctx, "Jellyfin password", "", secret = true, phone = "Type your Jellyfin password. It goes straight to the TV.") { password ->
               scope.launch {
                 busy = true
                 message = null
@@ -550,12 +550,14 @@ private fun LiveTvSettings(store: Store) {
     busy = false
     tick++
   }
-  fun add() = ask(ctx, "Server address or M3U link", store.str("xc_last")) { input ->
+  fun add() = ask(ctx, "Server address or M3U link", store.str("xc_last"), phone = "Paste your provider's server address or M3U link. It goes straight to the TV.") { input ->
     if (input.isBlank()) return@ask
     store.put("xc_last", input.trim())
     val (server, user, pass) = Xtream.parse(input)
     if (user != null && pass != null) connect(server, user, pass)
-    else ask(ctx, "Username", "") { u -> ask(ctx, "Password", "", secret = true) { p -> connect(server, u, p) } }
+    else ask(ctx, "Username", "", phone = "Type your provider username.") { u ->
+      ask(ctx, "Password", "", secret = true, phone = "Type your provider password. It goes straight to the TV.") { p -> connect(server, u, p) }
+    }
   }
   Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Header("Live TV", "Watch your TV providers' channels with a programme guide. Zylo uses the Xtream Codes details each provider gave you.")
@@ -861,7 +863,8 @@ private fun PasteConnect(store: Store, t: String, name: String, url: String, clo
     }
     Row(Modifier.padding(top = 24.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       ZButton(if (t == "anilist") "Paste Token" else "Paste Address", {
-        ask(ctx, if (t == "anilist") "AniList token" else "Address from your phone", "") { text ->
+        ask(ctx, if (t == "anilist") "AniList token" else "Address from your phone", "",
+          phone = if (t == "anilist") "Paste the AniList token. It goes straight to the TV." else "Paste the address your browser ended up on after allowing Zylo.") { text ->
           scope.launch {
             message = "Checking…"
             withContext(Dispatchers.IO) { runCatching { if (t == "anilist") Anime.anilistConnect(store, text) else Anime.malConnect(store, text) } }
