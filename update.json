@@ -1,5 +1,5 @@
 {
-  "version": "0.37.2",
-  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.37.2.apk",
-  "notes": "What's new in 0.37.2\n\n• My Lists now loads big Trakt accounts in full: every list you've liked, and no more lists or titles going missing when Trakt or TMDB ask Zylo to slow down. If loading is interrupted, the next visit carries on where it stopped.\n• Your Trakt lists are fetched once more from scratch after updating, with the progress bar."
+  "version": "0.37.3",
+  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.37.3.apk",
+  "notes": "What's new in 0.37.3\n\n• Watch History in My Lists is now two rows: Films and Series, each most recently watched first."
 }
