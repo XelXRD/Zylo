@@ -1,5 +1,5 @@
 {
-  "version": "0.36.1",
-  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.36.1.apk",
-  "notes": "What's new in 0.36.1\n\n• Choose how long you rest on a title before it opens into its wide picture: Settings › Playback › Card open delay (half a second to 5 seconds, 1 second by default). Rows no longer grow while you're still moving along them."
+  "version": "0.37.0",
+  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.37.0.apk",
+  "notes": "What's new in 0.37.0\n\n• My Lists now shows your Trakt Watch History (most recently watched first) and your Trakt Library.\n• With Trakt connected, title pages have Add to Library, which adds the film or series to your Trakt library."
 }
