@@ -514,10 +514,11 @@ fun myListRows(store: Store): List<RowSpec> {
     // Saved on the TV: one call to Trakt says which rows changed since, and only those are fetched again.
     Trakt.resetProgress()
     val c = Trakt.changes(store)
-    val seen = mutableSetOf("My List", "Trakt Watchlist", "Watch History", "Trakt Library")
+    val seen = mutableSetOf("My List", "Trakt Watchlist", "Watch History · Films", "Watch History · Series", "Trakt Library")
     listOf(
       RowSpec("Trakt Watchlist", "", null) { Trakt.keptItems(store, it, "watchlist", c?.watchlist) { Trakt.watchlist(store) } },
-      RowSpec("Watch History", "", null) { Trakt.keptItems(store, it, "history", c?.history) { Trakt.watchHistory(store) } },
+      RowSpec("Watch History · Films", "", null) { Trakt.keptItems(store, it, "history-films", c?.watchedFilms) { Trakt.watchHistory(store, "movie") } },
+      RowSpec("Watch History · Series", "", null) { Trakt.keptItems(store, it, "history-series", c?.watchedSeries) { Trakt.watchHistory(store, "show") } },
       RowSpec("Trakt Library", "", null) { Trakt.keptItems(store, it, "library", c?.library) { Trakt.library(store) } },
     ) +
       runCatching { Trakt.keptLists(store, c?.lists) }.getOrDefault(emptyList()).map { l ->

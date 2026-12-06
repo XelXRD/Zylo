@@ -39,7 +39,7 @@ Needs nothing from you: sports fixtures (ESPN), Skip Intro times (IntroDB, AniSk
 - **Rows** keep the focused title at the left; the row you're on sits in the middle of the screen; Up and Down keep your position; every row ends in **Show More**.
 - **Movies, Series and Anime** grids with Popular / Top Rated / New and genre filters. Anime series live only in the Anime section. **Show anime** (Settings › Playback, per profile) off hides the section and keeps anime out of every row and search.
 - **Title pages:** Play / Resume (which picks a source or opens the list, as set in Settings › Playback), My List, Mark as Watched; the trailer plays behind the page; Episodes, Overview, Cast & Crew and More Like This tabs; thumbs up or down.
-- **My Lists:** every list as a row, like Home: Zylo's My List, your Trakt watchlist, watch history, library and lists, AniList / MyAnimeList lists. Long lists end in Show More, which opens the whole list as a grid.
+- **My Lists:** every list as a row, like Home: Zylo's My List, your Trakt watchlist, watch history (films and series as separate rows), library and lists, AniList / MyAnimeList lists. Long lists end in Show More, which opens the whole list as a grid.
 - **Cast & crew pages:** everything a person has been in, with what you've seen ticked.
 - **One search** for films, series, anime, your live channels, the TV guide and today's fixtures.
 

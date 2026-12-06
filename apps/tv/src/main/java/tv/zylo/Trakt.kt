@@ -159,11 +159,10 @@ object Trakt {
 
   fun watchlist(store: Store) = refs(JSONArray(paged(store, "/sync/watchlist")))
 
-  /** Films and series you've watched, most recently watched first, each once however many times or episodes. */
-  fun watchHistory(store: Store) = refs(JSONArray(
-    (arr(call(store, "/sync/watched/movies")).objects().map { it.put("type", "movie") } +
-      arr(call(store, "/sync/watched/shows?extended=noseasons")).objects().map { it.put("type", "show") })
-      .sortedByDescending { it.optString("last_watched_at") }))
+  /** Films ("movie") or series ("show") you've watched, most recently watched first, each once however many times or episodes. */
+  fun watchHistory(store: Store, type: String) = refs(JSONArray(
+    arr(call(store, if (type == "movie") "/sync/watched/movies" else "/sync/watched/shows?extended=noseasons")).objects()
+      .map { it.put("type", type) }.sortedByDescending { it.optString("last_watched_at") }))
 
   /** Your Trakt library (its API still calls it the collection), most recently added first. */
   fun library(store: Store) = refs(JSONArray(
@@ -263,14 +262,14 @@ object Trakt {
   fun resetProgress() { madeN.set(0); toMakeN.set(0); counting(0, 0) }
 
   /** When each part of your Trakt account last changed. Null when Trakt can't be reached (saved rows are used as they are). */
-  class Changes(val watchlist: String, val history: String, val library: String, val lists: String)
+  class Changes(val watchlist: String, val watchedFilms: String, val watchedSeries: String, val library: String, val lists: String)
 
   fun changes(store: Store): Changes? = runCatching {
     val a = JSONObject(call(store, "/sync/last_activities"))
     fun at(vararg p: String) = p.joinToString("|") { path -> path.split('.').let { (k, f) -> a.optJSONObject(k)?.optString(f).orEmpty() } }
     // Liked lists can change without your account changing, so the list of lists is fetched again at least daily.
     val today = SimpleDateFormat("yyyy-MM-dd", Locale.UK).format(java.util.Date())
-    Changes(at("watchlist.updated_at", "movies.watchlisted_at", "shows.watchlisted_at"), at("movies.watched_at", "episodes.watched_at"),
+    Changes(at("watchlist.updated_at", "movies.watchlisted_at", "shows.watchlisted_at"), at("movies.watched_at"), at("episodes.watched_at"),
       at("movies.collected_at", "episodes.collected_at"), at("lists.updated_at", "lists.liked_at") + "|" + today)
   }.getOrNull()
 
