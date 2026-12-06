@@ -1,5 +1,5 @@
 {
-  "version": "0.38.1",
-  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.38.1.apk",
-  "notes": "What's new in 0.38.1\n\n• Fixed Search freezing and closing on Fire TV sticks and other TVs with less memory, when Live TV is set up.\n• Live TV results in Search are ready sooner the first time."
+  "version": "0.38.2",
+  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.38.2.apk",
+  "notes": "What's new in 0.38.2\n\n• Send from Phone now works everywhere you set something up: Trakt, AniList and MyAnimeList, Jellyfin, and your Live TV provider's link, username and password. Scan the code and paste on your phone instead of typing on the TV.\n• Fixed Search freezing and closing on Fire TV sticks and other TVs with less memory, when Live TV is set up (from 0.38.1)."
 }
