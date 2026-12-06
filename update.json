@@ -1,5 +1,5 @@
 {
-  "version": "0.37.0",
-  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.37.0.apk",
-  "notes": "What's new in 0.37.0\n\n• My Lists now shows your Trakt Watch History (most recently watched first) and your Trakt Library.\n• With Trakt connected, title pages have Add to Library, which adds the film or series to your Trakt library."
+  "version": "0.37.1",
+  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.37.1.apk",
+  "notes": "What's new in 0.37.1\n\n• My Lists opens much faster with Trakt: your lists are saved on the TV and only what's changed is fetched. The first visit shows a progress bar.\n• No more silent playback: sound this TV can't decode (DTS, TrueHD and others) is now decoded by Zylo itself. If a file's sound still can't play, Zylo says so and you can try the next source.\n• Settings › Playback › Show anime: turn it off to hide the Anime section and keep anime out of every row and search (each profile has its own)."
 }
