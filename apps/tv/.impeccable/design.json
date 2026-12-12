@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-09T21:10:42.393111+00:00",
+  "generatedAt": "2026-12-12T13:29:24.578084+00:00",
   "title": "Design System: Zylo for Android TV",
   "extensions": {
     "colorMeta": {
@@ -196,7 +196,7 @@
       {
         "name": "normal",
         "value": "240ms",
-        "purpose": "Default UI transition."
+        "purpose": "Default UI transition; a row card opening into its 16:9 still."
       },
       {
         "name": "press-scale",
@@ -204,14 +204,34 @@
         "purpose": "OK pressed: an instant squeeze."
       },
       {
-        "name": "preview-delay",
+        "name": "card-open-delay",
+        "value": "300ms",
+        "purpose": "Focus rest before a row card opens."
+      },
+      {
+        "name": "card-trailer-delay",
         "value": "800ms",
-        "purpose": "Focus rest before a card expands into a preview."
+        "purpose": "Focus rest before an opened card's muted trailer starts loading."
       },
       {
         "name": "hero-trailer-delay",
-        "value": "3000ms",
-        "purpose": "Rest on the Home hero before its trailer starts."
+        "value": "1500ms",
+        "purpose": "Rest on the Home hero before its trailer starts loading."
+      },
+      {
+        "name": "game-tile-trick",
+        "value": "650ms",
+        "purpose": "A Discover game tile acting out its game once on focus."
+      },
+      {
+        "name": "spotlight-entry",
+        "value": "1400ms",
+        "purpose": "Discover spotlight push-in while its words rise."
+      },
+      {
+        "name": "reward",
+        "value": "up to 1600ms",
+        "purpose": "Lights Up reward moments, the one exception to the 300ms limit."
       }
     ],
     "breakpoints": [
@@ -277,11 +297,27 @@
       "description": "State only: a tinted chip with a dot.",
       "html": "<span class=\"ds-chip\"><i></i>Connected</span>",
       "css": ".ds-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:6px;background:rgba(54,179,126,0.14);color:#36B37E;font-family:Inter,system-ui,sans-serif;font-size:12px;font-weight:500;letter-spacing:0.01em}.ds-chip i{width:7px;height:7px;border-radius:50%;background:#36B37E}"
+    },
+    {
+      "name": "Trivia Answer Panel",
+      "kind": "custom",
+      "refersTo": "trivia-answer",
+      "description": "One of Trivia Night's four answers on the TV: graphite panel, letter, answer; the reveal greens the right one and dims the rest.",
+      "html": "<div class=\"ds-answers\"><div class=\"ds-answer\"><b>A</b><span>Doug Savant</span></div><div class=\"ds-answer ds-right\"><b>B</b><span>Doug Bradley<small>Sam, Jo</small></span></div><div class=\"ds-answer ds-dim\"><b>C</b><span>Doug Benson<small>Alex</small></span></div><div class=\"ds-answer ds-dim\"><b>D</b><span>Doug Jones</span></div></div>",
+      "css": ".ds-answers{display:grid;grid-template-columns:1fr 1fr;gap:14px;font-family:Inter,system-ui,sans-serif}.ds-answer{display:flex;align-items:center;height:96px;padding:0 20px;background:#222329;border-radius:14px;color:#F5F5F5;border:2px solid transparent}.ds-answer b{width:44px;font:600 36px 'Inter Display',Inter,sans-serif;color:#A4A5AB}.ds-answer span{display:flex;flex-direction:column;font-size:22px;font-weight:500}.ds-answer small{font-size:13px;color:#A4A5AB}.ds-right{background:rgba(54,179,126,.16);border-color:#36B37E}.ds-right b{color:#36B37E}.ds-dim{opacity:.4}"
+    },
+    {
+      "name": "Discover Game Tile",
+      "kind": "card",
+      "refersTo": "game-tile",
+      "description": "260x146dp game tile: real artwork, name and line over a bottom scrim; on focus it lifts and acts out its game once.",
+      "html": "<button class=\"ds-tile\"><span class=\"ds-tile-art\"></span><span class=\"ds-tile-text\"><strong>Trivia Night</strong><em>Quiz on the TV, answers on phones.</em></span></button>",
+      "css": ".ds-tile{position:relative;width:260px;height:146px;border:0;padding:0;border-radius:10px;overflow:hidden;background:#222329;text-align:left;cursor:pointer;transition:transform 240ms cubic-bezier(0.23,1,0.32,1),box-shadow 240ms cubic-bezier(0.23,1,0.32,1);font-family:Inter,system-ui,sans-serif}.ds-tile-art{position:absolute;inset:0;background:linear-gradient(135deg,#2c2d35,#191A1E)}.ds-tile-text{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:12px 14px;background:linear-gradient(to bottom,transparent 30%,rgba(16,17,20,.95))}.ds-tile strong{color:#F5F5F5;font-size:16px;font-weight:600}.ds-tile em{color:#A4A5AB;font-style:normal;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ds-tile:hover,.ds-tile:focus-visible{outline:none;transform:scale(1.08);box-shadow:0 8px 18px rgba(0,0,0,.9),inset 0 0 0 2px rgba(255,255,255,.92)}.ds-tile:active{transform:scale(.96)}"
     }
   ],
   "narrative": {
     "northStar": "The Lights-Down Cinema",
-    "overview": "When the house lights go down, the screen is the only thing left in the room. Zylo works the same way. The interface is a dark auditorium of graphite surfaces sitting a few steps above black, and the film artwork (posters, backdrops, title logos and muted trailers) is the brightest thing on screen. Chrome falls back so the picture can lead. The top bar is a soft fade rather than a solid bar, the hero is a full-bleed backdrop scrimmed into the page, and cards are mostly artwork with almost no frame.\n\nZylo red works like the exit sign: small, always in the same places, and never the room itself. It marks the primary Play action, watch progress, the active section and selected items, and nothing else. Focus does the job of a cursor. Because a D-pad remote has no pointer, the focused element must be unmistakable from the sofa. That's done with white: a white outline, a white fill, or a lighter graphite panel with a white edge, plus a small scale-up on artwork. Motion is quick, firm and short, because a remote user makes the same focus move hundreds of times a session.\n\nThe system is calm and dense rather than spectacular. Discovery screens can bring their own mood (Deep Cuts' dossier monospace, Blind Date's wine-dark wash), but they do it inside the same dark room.",
+    "overview": "**Creative North Star: \"The Lights-Down Cinema\"**\n\nWhen the house lights go down, the screen is the only thing left in the room. Zylo works the same way. The interface is a dark auditorium of graphite surfaces sitting a few steps above black, and the film artwork (posters, backdrops, title logos and muted trailers) is the brightest thing on screen. Chrome falls back so the picture can lead. The top bar is a soft fade rather than a solid bar, the hero is a full-bleed backdrop scrimmed into the page, and cards are mostly artwork with almost no frame.\n\nZylo red works like the exit sign: small, always in the same places, and never the room itself. It marks the primary Play action, watch progress, the active section and selected items, and nothing else. Focus does the job of a cursor. Because a D-pad remote has no pointer, the focused element must be unmistakable from the sofa. That's done with white: a white outline, a white fill, or a lighter graphite panel with a white edge, plus a small scale-up on artwork. Motion is quick, firm and short, because a remote user makes the same focus move hundreds of times a session.\n\nThe system is calm and dense rather than spectacular. Discovery screens can bring their own mood (Deep Cuts' dossier monospace, Blind Date's wine-dark wash), but they do it inside the same dark room.",
     "keyCharacteristics": [
       "Near-black graphite surfaces in tonal steps, no light theme.",
       "Artwork is the colour. UI colour is limited to one red and four status hues.",
@@ -328,32 +364,32 @@
       },
       {
         "name": "The Scrim, Not the Box Rule",
-        "body": "Text over artwork sits on a gradient into Screening Room or black (hero: horizontal 92% → 55% → clear at 75%, plus a vertical fade to solid; preview cards: clear at 30% → 92% black). Never put text in a solid box over artwork.",
+        "body": "Text over artwork sits on a gradient into Screening Room or black (hero: horizontal 92% → 55% → clear at 75%, plus a vertical fade to solid; preview cards: clear at 35% → 90% black). Never put text in a solid box over artwork.",
         "section": "elevation"
       }
     ],
     "dos": [
-      "**Do** keep every screen on Screening Room (`#101114`) and step up through the graphite surfaces for depth.",
-      "**Do** make focus unmistakable with white: a 2dp outline, a white fill, or Focus Graphite plus an outline. Pair cards with a 1.08 scale and the focus-lift glow.",
-      "**Do** keep a 48dp side margin and let rows bleed so focus scaling is never clipped.",
-      "**Do** pick text sizes from the type scale roles, with Inter Display at 20sp and above.",
-      "**Do** put text over artwork on a Screening Room or black gradient scrim.",
-      "**Do** route every animation duration through `ms()` so Reduce motion works.",
-      "**Do** show the title under artwork as a fallback, and use still skeletons in the shape of the content.",
-      "**Do** use `ask()` for any typed answer and `ConfirmButton` for anything that throws something away.",
-      "**Do** say what went wrong and what to do next (`plainError()`); never show a raw exception message."
+      "Do keep every screen on Screening Room (`#101114`) and step up through the graphite surfaces for depth.",
+      "Do make focus unmistakable with white: a 2dp outline, a white fill, or Focus Graphite plus an outline. Pair cards with a 1.08 scale and the focus-lift glow.",
+      "Do keep a 48dp side margin and let rows bleed so focus scaling is never clipped.",
+      "Do pick text sizes from the type scale roles, with Inter Display at 20sp and above.",
+      "Do put text over artwork on a Screening Room or black gradient scrim.",
+      "Do route every animation duration through `ms()` so Reduce motion works.",
+      "Do show the title under artwork as a fallback, and use still skeletons in the shape of the content.",
+      "Do use `ask()` for any typed answer and `ConfirmButton` for anything that throws something away.",
+      "Do say what went wrong and what to do next (`plainError()`); never show a raw exception message."
     ],
     "donts": [
-      "**Don't** use Zylo Red as a background, card fill, headline colour or decoration (the Exit Sign Rule).",
-      "**Don't** fill a focused surface with white when the text inside is white. Use Focus Graphite and an outline instead.",
-      "**Don't** add drop shadows to resting surfaces.",
-      "**Don't** introduce new UI hues. Colour comes from artwork, and status colours mean state.",
-      "**Don't** use shimmer on loading states.",
-      "**Don't** animate a card shrinking inside a scrolling row, or let any UI motion run past 300ms.",
-      "**Don't** use emoji or Unicode symbols as icons. Use the Material icon set (the thumbs-down is the thumbs-up turned over), or no icon.",
-      "**Don't** use Android's stock dialogs or toasts; they bring Roboto, pill buttons and an orange focus ring into the room.",
-      "**Don't** let YouTube's own interface (title, channel badge, share, suggestions, captions) appear anywhere in Zylo.",
-      "**Don't** redraw or recolour the Zylo mark and wordmark. Use Alex's artwork (`zylo_mark.xml`, `zylo_wordmark.xml`), with the wordmark tinted only to the text colour."
+      "Don't use Zylo Red as a background, card fill, headline colour or decoration (the Exit Sign Rule).",
+      "Don't fill a focused surface with white when the text inside is white. Use Focus Graphite and an outline instead.",
+      "Don't add drop shadows to resting surfaces.",
+      "Don't introduce new UI hues. Colour comes from artwork, and status colours mean state.",
+      "Don't use shimmer on loading states.",
+      "Don't animate a card shrinking inside a scrolling row, or let any UI motion run past 300ms.",
+      "Don't use emoji or Unicode symbols as icons. Use the Material icon set (the thumbs-down is the thumbs-up turned over), or no icon.",
+      "Don't use Android's stock dialogs or toasts; they bring Roboto, pill buttons and an orange focus ring into the room.",
+      "Don't let YouTube's own interface (title, channel badge, share, suggestions, captions) appear anywhere in Zylo.",
+      "Don't redraw or recolour the Zylo mark and wordmark. Use Alex's artwork (`zylo_mark.xml`, `zylo_wordmark.xml`), with the wordmark tinted only to the text colour."
     ]
   }
 }

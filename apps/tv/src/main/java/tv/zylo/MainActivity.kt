@@ -59,6 +59,7 @@ sealed interface Screen {
   data object Calendar : Screen
   data object Wrapped : Screen
   data object MovieNight : Screen
+  data object Trivia : Screen
   data object RabbitStart : Screen
   data object DeepCuts : Screen
   data object Franchises : Screen
@@ -187,6 +188,7 @@ class MainActivity : ComponentActivity() {
             Screen.Calendar -> CalendarPage(store, nav)
             Screen.Wrapped -> WrappedPage(store, nav)
             Screen.MovieNight -> MovieNightPage(store, nav)
+            Screen.Trivia -> TriviaPage(store, nav)
             Screen.RabbitStart -> RabbitStartPage(store, nav)
             Screen.DeepCuts -> DeepCutsPage(store, nav)
             Screen.Franchises -> FranchisesPage(store, nav)

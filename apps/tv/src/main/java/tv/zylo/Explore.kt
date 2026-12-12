@@ -689,6 +689,8 @@ private fun modeGroups(store: Store): List<ModeGroup> {
     ModeGroup("Decide together", listOf(
       Mode("Movie Night Match", "Everyone swipes on their phone; one film wins.",
         "Everyone scans a code and swipes on their phone. The first film or series you all say yes to wins.") { it.push(Screen.MovieNight) },
+      Mode("Trivia Night", "Quiz on the TV, answers on phones.",
+        "Everyone scans a code and plays along on their phone: film, TV, anime, music and more, then picks to watch from the quiz.") { it.push(Screen.Trivia) },
       Mode("Help Me Choose", "A quick quiz, or This or That until one is left.",
         "Five questions and a reveal, or two titles at a time until only one is left.") { it.push(Screen.HelpMe("movie")) },
       Mode("Blind Date", "A film from clues alone. Commit, then see it.",

@@ -68,6 +68,23 @@ private fun BoxScope.Trick(store: Store, name: String, f: Float, focused: Boolea
         }
       }
     }
+    // Four answers; the right one lights up.
+    "Trivia Night" -> {
+      Backdrop(pick(23), Modifier.fillMaxSize(), dim = 0.65f)
+      Column(Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        listOf(0, 2).forEach { r ->
+          Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            (r..r + 1).forEach { i ->
+              val lit = i == 1 && f > 0.5f
+              Box(Modifier.size(30.dp, 24.dp).background(if (lit) Z.Success.copy(alpha = 0.3f) else Z.Card.copy(alpha = 0.85f), Z.Small)
+                .graphicsLayer { alpha = if (i == 1) 1f else 1f - 0.55f * f }, contentAlignment = Alignment.Center) {
+                Text("ABCD"[i].toString(), style = MaterialTheme.typography.labelLarge, color = if (lit) Z.Success else Z.Text)
+              }
+            }
+          }
+        }
+      }
+    }
     // Two titles square up; "or" appears between them.
     "Help Me Choose" -> {
       Backdrop(pick(3), Modifier.fillMaxSize(), dim = 0.6f)
