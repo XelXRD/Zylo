@@ -1,5 +1,5 @@
 {
-  "version": "0.38.2",
-  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.38.2.apk",
-  "notes": "What's new in 0.38.2\n\n• Send from Phone now works everywhere you set something up: Trakt, AniList and MyAnimeList, Jellyfin, and your Live TV provider's link, username and password. Scan the code and paste on your phone instead of typing on the TV.\n• Fixed Search freezing and closing on Fire TV sticks and other TVs with less memory, when Live TV is set up (from 0.38.1)."
+  "version": "0.39.0",
+  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.39.0.apk",
+  "notes": "What's new in 0.39.0\n\n• Trivia Night, in Discover: everyone scans the code on the TV and answers A, B, C or D on their phone. The first one in picks how many questions per round and the categories: Now Showing (written fresh from this week's trending films and series), Film, Television, Anime & Manga, Cartoons, Music, Video Games and General Knowledge.\n• Faster right answers score more. Scores after every round, and a winner at the end.\n• It finishes with things to watch: the films and series from the quiz, and ones like them."
 }
