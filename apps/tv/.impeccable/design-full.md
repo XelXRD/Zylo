@@ -332,6 +332,7 @@ The Home hero is a full-bleed backdrop behind horizontal and vertical Screening 
 
 ### Choose Source
 - Files whose names plainly belong to another title are left out, with a muted line saying how many. Sources that failed in the player are marked **Unavailable** for the rest of the visit.
+- **Refresh** (secondary, top right, Up from the list) searches every addon and server again and clears the Unavailable marks. It never starts playing on its own.
 
 ### Nav shade
 - Once a page scrolls, a Screening Room band (solid to ~92dp, fading out by 124dp) sits behind the top bar, and the page's first item (hero text or page title) fades as it scrolls up, so nothing runs into the navigation.
@@ -346,6 +347,8 @@ On a cold start only (not a profile switch or a return from the background), `In
 
 ### Trivia Night
 Trivia Night (`Trivia.kt`) runs on the TV with phones as buzzers, over the home Wi-Fi like Movie Night Match. The TV shows the question over a red countdown (progress) and four graphite answer panels lettered A to D; no answer colours, since the letters do that job. The reveal marks the right answer in Success green, dims the rest to 40%, names who picked each, and shows the poster of the title the question was about in a column kept empty while the question is up, so nothing moves. The end screen has standings, Play Again (red) and rows of the quiz's titles and their recommendations. The phone page uses the same tokens: big 2x2 answer tiles, white outline for your pick, green for the right one.
+
+Rounds with clips (`TriviaClips.kt`): **Trailers** puts the picture at 16:9 on the left with the four answers stacked beside it at the same height; **Name That Tune** and **Soundtracks** keep the standard layout and use the reveal column for the album cover or poster. Answers stay hidden and the countdown full until the clip is really playing, so nobody loses points to loading; a clip that won't play is swapped for a spare. The clip plays on under the answer. These rounds always have sound, whatever Trailer sound is set to.
 
 ### Lights Up (rewards)
 The game-like pages (Watch Challenges, Zylo Wrapped, This or That) share one reward language, in `Reward.kt`: artwork you haven't earned sits desaturated at 50% brightness, and earning it brings the colour up. In Challenges, posters light up once watched, a "Seen" stamp lands on a spring, and a finished challenge gets a one-time ceremony mosaic. In Wrapped, numbers count up while the year's artwork lights. In This or That, the title you passed on drains to grey and falls away. Only things that changed since your last visit light up in front of you (`Lights.fresh`). These reward moments are the one exception to the 300ms limit (up to about 1.6s). Focus movement never slows, and Reduce motion skips all of it.

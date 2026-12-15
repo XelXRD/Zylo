@@ -3,7 +3,8 @@
 // quiz was about and ones like them, to watch next. Runs over the home Wi-Fi, like Movie Night Match.
 //
 // Questions come live from Open Trivia DB (opentdb.com, free, CC BY-SA, community-written) and, for "Now Showing", are
-// written on the spot from this week's TMDB trending titles, so there's always something new.
+// written on the spot from this week's TMDB trending titles, so there's always something new. The rounds with music and
+// trailers are in TriviaClips.kt.
 package tv.zylo
 
 import androidx.compose.foundation.background
@@ -26,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.ServerSocket
@@ -36,13 +38,14 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.concurrent.thread
 import kotlin.random.Random
 
-class TriviaQ(val text: String, val answers: List<String>, val correct: Int, val category: String, val about: List<Item> = emptyList())
+class TriviaQ(val text: String, val answers: List<String>, val correct: Int, val category: String, val about: List<Item> = emptyList(), val clip: Clip? = null)
 
 class TriviaPlayer(@Volatile var name: String, val joined: Long) { @Volatile var score = 0; @Volatile var right = 0 }
 
 class Pick(val choice: Int, val ms: Long)
 
-enum class Phase { Lobby, Loading, Question, Reveal, Scores, Final }
+/** Cue: the question's clip is loading; its clock hasn't started. */
+enum class Phase { Lobby, Loading, Cue, Question, Reveal, Scores, Final }
 
 /** The game. Pure, so it can be tested without a network; the TV page drives the clock. */
 class TriviaGame {
@@ -51,7 +54,10 @@ class TriviaGame {
   val asked: MutableList<TriviaQ> = java.util.Collections.synchronizedList(mutableListOf())
   @Volatile var host: String? = null
   @Volatile var perRound = 5
-  @Volatile var cats: List<String> = listOf("Now Showing", "Film", "Television")
+  @Volatile var cats: List<String> = listOf("Now Showing", "Trailers", "Name That Tune")
+  @Volatile var music = "A mix"
+  /** Whether the cued clip is playing (true) or won't (false); null while it loads. */
+  @Volatile var clip: Boolean? = null
   @Volatile var startRequested = false
   @Volatile var phase = Phase.Lobby
   @Volatile var round = 0
@@ -67,7 +73,7 @@ class TriviaGame {
   /** Play Again: the same people and host, scores back to zero. */
   fun again() = TriviaGame().also { n ->
     standings().forEach { (id, p) -> n.players[id] = TriviaPlayer(p.name, p.joined) }
-    n.host = host; n.perRound = perRound; n.cats = cats
+    n.host = host; n.perRound = perRound; n.cats = cats; n.music = music
   }
 
   @Synchronized fun join(id: String, name: String) {
@@ -75,11 +81,17 @@ class TriviaGame {
     if (host == null) host = id
   }
 
-  fun setup(id: String, per: Int, chosen: List<String>) {
+  fun setup(id: String, per: Int, chosen: List<String>, tunes: String = music) {
     if (id != host || phase != Phase.Lobby) return
     perRound = per.coerceIn(3, 15)
     chosen.filter { it in CATEGORIES }.distinct().takeIf { it.isNotEmpty() }?.let { cats = it }
+    if (tunes in TriviaClips.MUSIC) music = tunes
   }
+
+  fun cue(q: TriviaQ) { picks.clear(); clip = null; question = q; phase = Phase.Cue }
+
+  /** A clip reports in. Ignored unless it's the one being waited for. */
+  fun clipIs(q: TriviaQ, playing: Boolean) { if (question === q && phase == Phase.Cue) clip = playing }
 
   fun ask(q: TriviaQ, now: Long) { picks.clear(); question = q; askedAt = now; asked += q; phase = Phase.Question }
 
@@ -103,8 +115,8 @@ class TriviaGame {
     const val ANSWER_MS = 20_000L
     const val REVEAL_MS = 6_000L
     const val SCORES_MS = 7_000L
-    /** Name → Open Trivia DB category (0: written from TMDB trending). */
-    val CATEGORIES = linkedMapOf("Now Showing" to 0, "Film" to 11, "Television" to 14, "Anime & Manga" to 31, "Cartoons" to 32,
+    /** Name → Open Trivia DB category (0: written from TMDB trending; below 0: the rounds with clips, TriviaClips). */
+    val CATEGORIES = linkedMapOf("Now Showing" to 0, "Trailers" to -1, "Name That Tune" to -2, "Soundtracks" to -3, "Film" to 11, "Television" to 14, "Anime & Manga" to 31, "Cartoons" to 32,
       "Music" to 12, "Video Games" to 15, "General Knowledge" to 9)
     /** Categories whose answers are often films or series, so we look them up on TMDB for the recommendations. */
     val SCREEN = setOf(11, 14, 31, 32)
@@ -116,9 +128,10 @@ object TriviaSource {
   val TITLE_QUOTES = Regex("[\"“]([^\"”]{2,60})[\"”]|`([^`]{2,60})`|(?<!\\w)'([^']{2,60})'(?!\\w)")
   private var lastOpenTdb = 0L
 
-  fun round(store: Store, cat: String, n: Int): List<TriviaQ> {
+  fun round(store: Store, cat: String, n: Int, music: String): List<TriviaQ> {
     val id = TriviaGame.CATEGORIES[cat] ?: return emptyList()
     if (id == 0) return nowShowing(store, n)
+    if (id < 0) return TriviaClips.round(store, cat, n, music)
     val qs = openTdb(id, n, cat)
     if (id !in TriviaGame.SCREEN || store.tmdb.isEmpty()) return qs
     val t = Tmdb(store.tmdb)
@@ -219,7 +232,7 @@ class TriviaServer(@Volatile var game: TriviaGame) {
       else -> {
         when (path) {
           "/join" -> g.join(v, q["n"].orEmpty().trim().take(20).ifEmpty { "Player ${g.players.size + 1}" })
-          "/setup" -> g.setup(v, q["per"]?.toIntOrNull() ?: g.perRound, q["cats"].orEmpty().split('|'))
+          "/setup" -> g.setup(v, q["per"]?.toIntOrNull() ?: g.perRound, q["cats"].orEmpty().split('|'), q["music"].orEmpty())
           "/start" -> if (v == g.host && g.phase == Phase.Lobby) g.startRequested = true
           "/answer" -> g.answer(v, q["a"]?.toIntOrNull() ?: -1, System.currentTimeMillis())
         }
@@ -238,10 +251,11 @@ class TriviaServer(@Volatile var game: TriviaGame) {
     val standings = g.standings()
     return JSONObject().put("phase", g.phase.name).put("joined", me != null).put("host", v == g.host)
       .put("hostName", g.host?.let { g.players[it]?.name } ?: "").put("per", g.perRound).put("cats", JSONArray(g.cats))
-      .put("all", JSONArray(TriviaGame.CATEGORIES.keys.toList())).put("players", JSONArray(standings.map { it.value.name }))
+      .put("all", JSONArray(TriviaGame.CATEGORIES.keys.toList())).put("music", g.music).put("tunes", JSONArray(TriviaClips.MUSIC.keys.toList())).put("players", JSONArray(standings.map { it.value.name }))
       .put("round", g.round + 1).put("rounds", g.rounds).put("number", g.number + 1).put("of", g.of).put("note", g.note)
       .put("score", me?.score ?: 0).put("place", standings.indexOfFirst { it.key == v } + 1)
       .apply {
+        if (q != null && g.phase == Phase.Cue) put("category", q.category).put("watch", q.clip?.youtube != null)
         if (q != null && (g.phase == Phase.Question || g.phase == Phase.Reveal)) {
           put("id", g.asked.size).put("category", q.category).put("question", q.text).put("answers", JSONArray(q.answers)).put("picked", g.picks[v]?.choice ?: -1)
           if (g.phase == Phase.Reveal) put("correct", q.correct)
@@ -269,24 +283,27 @@ input{background:#191A1E;color:#fff;border:1px solid #34353D;border-radius:10px;
 .recs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}.recs img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:6px;background:#222329}.recs div{font-size:12px;color:#A4A5AB;margin-top:4px;line-height:1.3}
 </style></head><body><h1><b>Z</b> Trivia Night</h1><div id="app"><p>Connecting to the TV…</p></div>
 <script>const k=location.search;let v=localStorage.getItem('zt');if(!v){v=Math.random().toString(36).slice(2);localStorage.setItem('zt',v)}
-const L='ABCD',app=document.getElementById('app');let s=null,last='',sel=null,per=null;
+const L='ABCD',app=document.getElementById('app');let s=null,last='',sel=null,per=null,mus=null;
 const e=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function call(p,x=''){try{s=await (await fetch(p+k+'&v='+v+x)).json();draw()}catch(_){app.innerHTML='<p>Can\'t reach the TV. Is your phone on the same Wi-Fi?</p>'}}
 function join(){const n=document.getElementById('n').value;localStorage.setItem('zn',n);call('/join','&n='+encodeURIComponent(n))}
 function tog(c){sel=sel.includes(c)?sel.filter(x=>x!==c):[...sel,c];if(!sel.length)sel=[c];send()}
 function setPer(n){per=n;send()}
-function send(){call('/setup','&per='+per+'&cats='+encodeURIComponent(sel.join('|')))}
+function setMus(i){mus=s.tunes[i];send()}
+function send(){call('/setup','&per='+per+'&music='+encodeURIComponent(mus)+'&cats='+encodeURIComponent(sel.join('|')))}
 function draw(){if(!s.joined&&document.getElementById('n'))return;const key=JSON.stringify(s);if(key===last)return;last=key;app.innerHTML=view()}
 function view(){
 if(!s.joined)return '<p>Your name, so the TV knows who\'s playing.</p><input id="n" maxlength="20" autocomplete="nickname" value="'+e(localStorage.getItem('zn')||'')+'"><button class="go" onclick="join()">Join</button>';
 const ph=s.phase;
 if(ph==='Lobby'){
  if(!s.host)return '<h2>You\'re in.</h2><p>'+e(s.hostName)+' is choosing the rounds. The questions will appear on the TV.</p><div class="lab">Playing</div><p>'+s.players.map(e).join(', ')+'</p>';
- if(sel===null){sel=s.cats;per=s.per}
+ if(sel===null){sel=s.cats;per=s.per;mus=s.music}
  return '<h2>You\'re the host.</h2><p>Pick the rounds, then start when everyone\'s in.</p><div class="lab">Questions per round</div><div class="row">'+[5,10,15].map(n=>'<button class="opt'+(per===n?' on':'')+'" onclick="setPer('+n+')">'+n+'</button>').join('')+
  '</div><div class="lab">Rounds, in this order</div><div class="row">'+s.all.map(c=>'<button class="opt'+(sel.includes(c)?' on':'')+'" onclick="tog(\''+e(c)+'\')">'+e(c)+'</button>').join('')+
+ (sel.includes('Name That Tune')?'</div><div class="lab">Music for Name That Tune</div><div class="row">'+s.tunes.map((m,i)=>'<button class="opt'+(mus===m?' on':'')+'" onclick="setMus('+i+')">'+e(m)+'</button>').join(''):'')+
  '</div><div class="lab">Playing</div><p>'+s.players.map(e).join(', ')+'</p><button class="go" onclick="call(\'/start\')">Start Trivia Night</button>'}
 if(ph==='Loading')return '<h2>Getting the questions…</h2><p>Eyes on the TV.</p>';
+if(ph==='Cue')return '<h2>'+(s.watch?'Watch the TV.':'Listen.')+'</h2><p>Your answers appear as soon as it starts. The quicker you are, the more you score.</p>';
 if(ph==='Question'||ph==='Reveal'){const r=ph==='Reveal';
  let h='<div class="meta"><span>Round '+s.round+' of '+s.rounds+' · '+e(s.category)+'</span><span>'+s.number+' / '+s.of+'</span></div>';
  if(r){const ok=s.picked===s.correct;h+='<div class="res">'+(s.picked<0?'Out of time.':ok?'Right!':'Not this time.')+'</div><p>'+(ok?'':'It was '+L[s.correct]+': '+e(s.answers[s.correct])+'. ')+s.score+' points, '+place(s.place)+'.</p>'}
@@ -308,23 +325,33 @@ private suspend fun runTrivia(store: Store, g: TriviaGame, scope: kotlinx.corout
   g.phase = Phase.Loading
   val cats = g.cats.toList()
   val per = g.perRound
+  val music = g.music
   g.rounds = cats.size
   val fetched = cats.map { CompletableDeferred<List<TriviaQ>>() }
-  scope.launch(Dispatchers.IO) { cats.forEachIndexed { i, c -> fetched[i].complete(runCatching { TriviaSource.round(store, c, per) }.getOrDefault(emptyList())) } }
+  scope.launch(Dispatchers.IO) { cats.forEachIndexed { i, c -> fetched[i].complete(runCatching { TriviaSource.round(store, c, per, music) }.getOrDefault(emptyList())) } }
   for ((i, cat) in cats.withIndex()) {
     g.round = i
     if (!fetched[i].isCompleted) g.phase = Phase.Loading
     val qs = fetched[i].await()
     if (qs.isEmpty()) { g.note = "Couldn't get $cat questions, so that round's skipped."; continue }
-    g.of = qs.size
-    for ((n, q) in qs.withIndex()) {
+    var n = 0
+    for ((k, q) in qs.withIndex()) {
+      if (n == per) break
       g.number = n
+      g.of = minOf(per, n + qs.size - k)
+      // ponytail: each clip loads when it's its turn (a trailer takes a few seconds); load the next one during the reveal if that drags.
+      if (q.clip != null) {
+        g.cue(q)
+        if (withTimeoutOrNull(20_000) { while (g.clip == null) delay(100); g.clip } != true) continue // won't play: on to a spare
+      }
+      n++
       g.ask(q, System.currentTimeMillis())
       val end = g.askedAt + TriviaGame.ANSWER_MS
       while (System.currentTimeMillis() < end && !g.allAnswered()) delay(200)
       g.reveal()
       delay(TriviaGame.REVEAL_MS)
     }
+    if (n == 0) g.note = "None of the $cat clips would play, so that round was skipped."
     if (i < cats.lastIndex) { g.phase = Phase.Scores; delay(TriviaGame.SCORES_MS) }
   }
   val quiz = g.asked.toList().flatMap { it.about }.distinctBy { it.key }
@@ -341,6 +368,9 @@ fun TriviaPage(store: Store, nav: Nav) {
   LaunchedEffect(Unit) { server = withContext(Dispatchers.IO) { TriviaServer(game) } }
   LaunchedEffect(game) { server?.game = game; runTrivia(store, game, scope) }
   DisposableEffect(Unit) { onDispose { server?.stop() } }
+  // Nobody touches the remote during a game, so without this the TV's screensaver comes on over the questions.
+  val view = androidx.compose.ui.platform.LocalView.current
+  DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
   var tick by remember { mutableIntStateOf(0) }
   LaunchedEffect(Unit) { while (true) { delay(200); tick++ } }
   val g = game
@@ -352,7 +382,7 @@ fun TriviaPage(store: Store, nav: Nav) {
         Text("Trivia Night", style = MaterialTheme.typography.displaySmall)
         Text("Getting the ${g.cats.getOrNull(g.round) ?: ""} questions…", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyLarge, color = Z.Text2)
       }
-      Phase.Question, Phase.Reveal -> TriviaQuestion(g, phase == Phase.Reveal, tick)
+      Phase.Cue, Phase.Question, Phase.Reveal -> TriviaQuestion(g, phase, tick)
       Phase.Scores -> Column {
         Text("End of round ${g.round + 1}", style = MaterialTheme.typography.displaySmall)
         Text("Next: ${g.cats.getOrNull(g.round + 1) ?: ""}", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodyLarge, color = Z.Text2)
@@ -380,10 +410,10 @@ private fun TriviaLobby(g: TriviaGame, url: String?, tick: Int) = Row(Modifier.f
     }
     if (players.isNotEmpty()) {
       Text("Rounds", Modifier.padding(top = 26.dp), style = MaterialTheme.typography.titleMedium)
-      Text("${g.cats.joinToString(", ")}  ·  ${g.perRound} questions each", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyLarge, color = Z.Text2)
+      Text("${g.cats.joinToString(", ") { if (it == "Name That Tune") "$it (${g.music})" else it }}  ·  ${g.perRound} questions each", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodyLarge, color = Z.Text2)
       Text("Waiting for ${g.host?.let { g.players[it]?.name } ?: "the host"} to start.", Modifier.padding(top = 18.dp), color = Z.Muted)
     }
-    Text("Questions from Open Trivia DB (opentdb.com, CC BY-SA 4.0) and TMDB.", Modifier.padding(top = 26.dp), style = MaterialTheme.typography.labelSmall, color = Z.Muted)
+    Text("Questions from Open Trivia DB (opentdb.com, CC BY-SA 4.0) and TMDB. Song clips from Deezer, trailers from YouTube.", Modifier.padding(top = 26.dp).fillMaxWidth(0.9f), style = MaterialTheme.typography.labelSmall, color = Z.Muted)
   }
   Column(horizontalAlignment = Alignment.CenterHorizontally) {
     if (url == null) Text("Setting up…", color = Z.Text2)
@@ -395,49 +425,71 @@ private fun TriviaLobby(g: TriviaGame, url: String?, tick: Int) = Row(Modifier.f
 }
 
 @Composable
-private fun TriviaQuestion(g: TriviaGame, reveal: Boolean, tick: Int) {
+private fun TriviaQuestion(g: TriviaGame, phase: Phase, tick: Int) {
   val q = g.question ?: return
+  val cue = phase == Phase.Cue
+  val reveal = phase == Phase.Reveal
   val picks = remember(tick) { g.picks.toMap() }
   val names = remember(tick) { g.players.mapValues { it.value.name } }
+  val trailer = q.clip?.youtube != null
+  @Composable fun answer(i: Int, modifier: Modifier) = TriviaAnswer(i, q.answers[i], reveal, i == q.correct,
+    if (reveal) picks.filterValues { it.choice == i }.keys.mapNotNull { names[it] } else emptyList(), compact = trailer, modifier.alpha(if (cue) 0f else 1f))
   Row(Modifier.fillMaxSize()) {
     Column(Modifier.weight(1f)) {
       Row {
         Text("Round ${g.round + 1} of ${g.rounds}  ·  ${q.category}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = Z.Text2)
         Text("${g.number + 1} / ${g.of}", style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"), color = Z.Text2)
       }
-      val left = if (reveal) 0f else (1f - (System.currentTimeMillis() - g.askedAt).toFloat() / TriviaGame.ANSWER_MS)
+      val left = if (cue) 1f else if (reveal) 0f else (1f - (System.currentTimeMillis() - g.askedAt).toFloat() / TriviaGame.ANSWER_MS)
       ProgressBar(left, Modifier.padding(top = 10.dp))
-      Text(q.text, Modifier.padding(top = 26.dp).fillMaxWidth(0.95f), style = MaterialTheme.typography.headlineSmall.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
+      Text(q.text, Modifier.padding(top = if (trailer) 18.dp else 26.dp).fillMaxWidth(0.95f), style = MaterialTheme.typography.headlineSmall.copy(lineBreak = androidx.compose.ui.text.style.LineBreak.Heading),
         maxLines = 4, overflow = TextOverflow.Ellipsis)
-      Spacer(Modifier.weight(1f))
-      q.answers.chunked(2).forEachIndexed { r, pair ->
-        Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-          pair.forEachIndexed { c, text ->
-            val i = r * 2 + c
-            val right = reveal && i == q.correct
-            val who = picks.filterValues { it.choice == i }.keys.mapNotNull { names[it] }
-            Row(Modifier.weight(1f).height(96.dp).alpha(if (reveal && !right) 0.4f else 1f)
-              .background(if (right) Z.Success.copy(alpha = 0.16f) else Z.Card, Z.Large)
-              .then(if (right) Modifier.border(2.dp, Z.Success, Z.Large) else Modifier).padding(horizontal = 20.dp),
-              verticalAlignment = Alignment.CenterVertically) {
-              Text("ABCD"[i].toString(), Modifier.width(44.dp), style = MaterialTheme.typography.displaySmall, color = if (right) Z.Success else Z.Text2)
-              Column(Modifier.weight(1f)) {
-                Text(text, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (reveal && who.isNotEmpty()) Text(who.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = Z.Text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-              }
-            }
+      if (trailer) {
+        // The picture first, with the answers stacked beside it at the same height.
+        Row(Modifier.padding(top = 18.dp).height(298.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+          Box(Modifier.fillMaxHeight().aspectRatio(16f / 9f).clip(Z.Medium).background(Z.Surface), contentAlignment = Alignment.Center) {
+            if (cue) Text("Loading the trailer…", color = Z.Text2)
+            ClipPlayer(g, q, reveal, Modifier.fillMaxSize())
           }
+          Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) { q.answers.indices.forEach { answer(it, Modifier.fillMaxWidth().weight(1f)) } }
+        }
+      } else {
+        if (q.clip != null) {
+          Text(if (cue) "Loading the clip…" else if (reveal) "" else "Playing now. Turn it up if you can't hear it.", Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyLarge, color = Z.Text2)
+          ClipPlayer(g, q, reveal)
+        }
+        Spacer(Modifier.weight(1f))
+        q.answers.indices.chunked(2).forEach { pair ->
+          Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) { pair.forEach { answer(it, Modifier.weight(1f).height(96.dp)) } }
         }
       }
-      Text(if (reveal) "" else "${picks.size} of ${names.size} answered", Modifier.padding(top = 14.dp), style = MaterialTheme.typography.labelLarge, color = Z.Text2)
+      Text(if (phase == Phase.Question) "${picks.size} of ${names.size} answered" else "", Modifier.padding(top = 14.dp), style = MaterialTheme.typography.labelLarge, color = Z.Text2)
     }
-    // On the reveal, the title the question was about. Its column is kept from the start, so nothing moves when it lands.
+    // On the reveal, the title or song the question was about. Its column is kept from the start, so nothing moves when it lands.
     val about = q.about.firstOrNull()
-    if (about != null && !reveal) Spacer(Modifier.padding(start = 32.dp).width(200.dp))
-    if (about != null && reveal) Column(Modifier.padding(start = 32.dp).width(200.dp)) {
-      Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(Z.Medium)) { Artwork(img(about.poster, "w342"), about.title) }
-      Text(about.title, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-      if (about.year.isNotEmpty()) Text(about.year, style = MaterialTheme.typography.bodySmall, color = Z.Text2)
+    val song = q.clip?.takeIf { it.track != 0L }
+    if (!trailer && (about != null || song != null)) Column(Modifier.padding(start = 32.dp).width(200.dp)) {
+      if (reveal) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (about != null) 2f / 3f else 1f).clip(Z.Medium)) { Artwork(if (about != null) img(about.poster, "w342") else song?.art, about?.title ?: song?.title.orEmpty()) }
+        Text(about?.title ?: song?.title.orEmpty(), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val under = if (about == null) song?.by.orEmpty() else if (song != null) "“${song.title}”, ${song.by}" else about.year
+        if (under.isNotEmpty()) Text(under, style = MaterialTheme.typography.bodySmall, color = Z.Text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      }
+    }
+  }
+}
+
+/** One lettered answer. [compact]: the shorter, stacked ones beside a trailer. */
+@Composable
+private fun TriviaAnswer(i: Int, text: String, reveal: Boolean, correct: Boolean, who: List<String>, compact: Boolean, modifier: Modifier) {
+  val right = reveal && correct
+  Row(modifier.alpha(if (reveal && !right) 0.4f else 1f).background(if (right) Z.Success.copy(alpha = 0.16f) else Z.Card, Z.Large)
+    .then(if (right) Modifier.border(2.dp, Z.Success, Z.Large) else Modifier).padding(horizontal = if (compact) 16.dp else 20.dp),
+    verticalAlignment = Alignment.CenterVertically) {
+    Text("ABCD"[i].toString(), Modifier.width(if (compact) 36.dp else 44.dp), style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.displaySmall, color = if (right) Z.Success else Z.Text2)
+    Column(Modifier.weight(1f)) {
+      Text(text, style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      if (who.isNotEmpty()) Text(who.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = Z.Text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
   }
 }

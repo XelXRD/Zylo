@@ -37,6 +37,43 @@ class TriviaTest {
     assertEquals(listOf("Alien"), names("Who's the android in 'Alien'?"))
   }
 
+  @Test fun namesThatTune() {
+    val o = JSONObject("""{"data":[{"id":1,"title":"Africa (2005 Remaster)","preview":"u","rank":1,"artist":{"name":"Toto"}},{"id":2,"title":"No preview","preview":"","artist":{"name":"X"}},
+      {"id":3,"title":"Rude","preview":"u","explicit_lyrics":true,"rank":9,"artist":{"name":"Y"}}]}""")
+    assertEquals(listOf("Rude", "Africa"), TriviaClips.songs(o, kids = false).map { it.title })
+    assertEquals(listOf("Africa"), TriviaClips.songs(o, kids = true).map { it.title })
+    assertEquals("(I've Had) The Time of My Life", TriviaClips.cleanTitle("(I've Had) The Time of My Life"))
+    val songs = (1L..12L).map { Song(it, "Song $it", "Artist ${it / 2}", null) }
+    val qs = TriviaClips.tunes(songs, 5, Random(1))
+    assertEquals(5, qs.size)
+    qs.forEach { q -> assertEquals(4, q.answers.map { it.substringAfter(" by ") }.toSet().size); assertTrue(q.answers[q.correct].startsWith(q.clip!!.title + " by")) }
+  }
+
+  @Test fun tellsAFilmsSoundtrackFromItsSequels() {
+    assertTrue(TriviaClips.isSoundtrackOf("Inception (Music from the Motion Picture)", "Inception"))
+    assertTrue(TriviaClips.isSoundtrackOf("Interstellar (Original Motion Picture Soundtrack) [Deluxe Digital Version]", "Interstellar"))
+    assertFalse(TriviaClips.isSoundtrackOf("Alien: Covenant (Original Motion Picture Soundtrack)", "Alien"))
+    assertFalse(TriviaClips.isSoundtrackOf("Aliens (Original Motion Picture Soundtrack)", "Alien"))
+    assertFalse(TriviaClips.isSoundtrackOf("Conscience - Inception (Original Motion Picture Soundtrack)", "Inception"))
+  }
+
+  @Test fun theClockWaitsForTheClip() {
+    val g = TriviaGame()
+    g.join("a", "Ann")
+    val old = TriviaQ("Q", listOf("w", "r", "w", "w"), 1, "Trailers", clip = Clip(youtube = "x"))
+    val q = TriviaQ("Q", listOf("w", "r", "w", "w"), 1, "Trailers", clip = Clip(youtube = "y"))
+    g.cue(old); g.cue(q)
+    g.clipIs(old, false) // the last one, late: ignored
+    assertEquals(null, g.clip)
+    assertFalse(g.answer("a", 1, 0)) // nothing to answer yet
+    g.clipIs(q, true)
+    assertEquals(true, g.clip)
+    g.ask(q, 5_000)
+    assertTrue(g.answer("a", 1, 5_000))
+    g.reveal()
+    assertEquals(1000, g.players["a"]!!.score)
+  }
+
   @Test fun writesQuestionsFromTitles() {
     val pool = (0 until 12).map { Item(if (it % 2 == 0) "movie" else "tv", it, "Title $it", "/p", null, "A long enough overview of Title $it that runs past sixty characters easily.", "${1990 + it}") }
     val qs = TriviaSource.written(pool, 6, Random(1))

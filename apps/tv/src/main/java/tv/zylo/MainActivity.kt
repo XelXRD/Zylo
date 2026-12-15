@@ -358,7 +358,8 @@ fun Trailer(
   cover: Boolean = false, // crop to fill a box wider than 16:9 (the Home hero) instead of fitting it exactly
   onPlaying: (Boolean) -> Unit = {}, onEnded: () -> Unit = {}, onFailed: () -> Unit = {},
   owner: String? = null, adopt: WebView? = null,
-) = key(youtubeKey) { TrailerView(youtubeKey, modifier, sound, cover, onPlaying, onEnded, onFailed, owner, adopt) } // another video: a new player (the WebView loads once)
+  start: Int = TRAILER_START, // seconds in
+) = key(youtubeKey) { TrailerView(youtubeKey, modifier, sound, cover, onPlaying, onEnded, onFailed, owner, adopt, start) } // another video: a new player (the WebView loads once)
 
 /** What the page in the WebView reports; whoever shows the player now listens (it moves from page to page). */
 private class TrailerBridge {
@@ -394,7 +395,7 @@ object TrailerHandoff {
 @Composable
 private fun TrailerView(
   youtubeKey: String, modifier: Modifier, sound: Boolean, cover: Boolean,
-  onPlaying: (Boolean) -> Unit, onEnded: () -> Unit, onFailed: () -> Unit, owner: String?, adopt: WebView?,
+  onPlaying: (Boolean) -> Unit, onEnded: () -> Unit, onFailed: () -> Unit, owner: String?, adopt: WebView?, start: Int,
 ) {
   val adopted = remember { adopt }
   val bridge = remember { adopted?.tag as? TrailerBridge ?: TrailerBridge() }
@@ -434,7 +435,7 @@ private fun TrailerView(
         tag = bridge
         addJavascriptInterface(bridge, "Zylo")
         // An https base URL gives YouTube the referrer it requires for embeds.
-        loadDataWithBaseURL("https://zylo.tv/", trailerHtml(youtubeKey, sound, cover), "text/html", "utf-8", null)
+        loadDataWithBaseURL("https://zylo.tv/", trailerHtml(youtubeKey, sound, cover, start), "text/html", "utf-8", null)
       }.also { v -> owner?.let { TrailerHandoff.register(it, youtubeKey, v) } }
     },
     onRelease = { if (TrailerHandoff.release(it)) it.destroy() },
@@ -451,7 +452,7 @@ private const val TRAILER_START = 4
 private const val TRAILER_SETTLE = 3.5
 private const val TRAILER_TAIL = 3
 
-private fun trailerHtml(key: String, sound: Boolean, cover: Boolean) = """
+private fun trailerHtml(key: String, sound: Boolean, cover: Boolean, start: Int) = """
 <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>html,body{margin:0;padding:0;width:100%;height:100%;background:#000;overflow:hidden}
 #p,iframe{position:fixed;top:-12%;left:-12%;width:124%!important;height:124%!important;border:0;pointer-events:none}
@@ -462,11 +463,11 @@ var player,shown=false,timer=null,began=-1;
 function check(){
   if(!player||!player.getCurrentTime)return;
   var t=player.getCurrentTime(),d=player.getDuration();
-  if(player.getPlayerState()==1&&t>=$TRAILER_START-0.5&&began<0)began=t;
+  if(player.getPlayerState()==1&&t>=$start-0.5&&began<0)began=t;
   if(!shown&&player.getPlayerState()==1&&began>=0&&t>=began+$TRAILER_SETTLE){shown=true;Zylo.state(1)${if (sound) ";soundUp()" else ""}}
   if(shown&&d>0&&d-t<=$TRAILER_TAIL){shown=false;clearInterval(timer);player.pauseVideo();Zylo.state(0)}
 }
-function onYouTubeIframeAPIReady(){player=new YT.Player('p',{width:'100%',height:'100%',videoId:'$key',playerVars:{autoplay:1,mute:1,controls:0,rel:0,playsinline:1,iv_load_policy:3,disablekb:1,fs:0,cc_load_policy:0,start:$TRAILER_START,origin:'https://zylo.tv'},
+function onYouTubeIframeAPIReady(){player=new YT.Player('p',{width:'100%',height:'100%',videoId:'$key',playerVars:{autoplay:1,mute:1,controls:0,rel:0,playsinline:1,iv_load_policy:3,disablekb:1,fs:0,cc_load_policy:0,start:$start,origin:'https://zylo.tv'},
 events:{onError:function(e){Zylo.failed()},onReady:function(e){e.target.mute();nocc();e.target.playVideo();timer=setInterval(check,250)},
 onStateChange:function(e){if(e.data==1)nocc();if(e.data==0){shown=false;Zylo.state(0)}else if(e.data==2&&shown){shown=false;Zylo.state(2)}}}})}
 // Silent while the artwork still covers the video; the sound comes up with the picture, over half a second.

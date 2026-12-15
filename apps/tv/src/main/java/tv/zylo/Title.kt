@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -323,6 +324,8 @@ fun SourcesPage(store: Store, s: Screen.Sources, nav: Nav) {
   val memo = remember { SourcesMemo.get(s) }
   var found by remember { mutableStateOf(memo?.first) }
   var autoTried by rememberSaveable { mutableStateOf(false) }
+  var scan by remember { mutableIntStateOf(0) }
+  val refresh = remember { FocusRequester() }
   var notes by remember { mutableStateOf(listOf<String>()) }
   var failed by remember { mutableStateOf(Attempts.failed[s].orEmpty()) }
   var busy by remember { mutableStateOf(false) }
@@ -355,7 +358,16 @@ fun SourcesPage(store: Store, s: Screen.Sources, nav: Nav) {
     return true
   }
 
-  LaunchedEffect(s) {
+  /** Refresh: ask every addon and server again, and forget what failed. It's a look at the list, so nothing starts on its own. */
+  fun rescan() {
+    if (busy || found == null) return
+    autoTried = true
+    Attempts.failed.remove(s)
+    failed = emptySet(); notes = emptyList(); subs = null; found = null
+    scan++
+  }
+
+  LaunchedEffect(s, scan) {
     if (addons.isEmpty() && servers.isEmpty()) return@LaunchedEffect
     val f = found ?: run {
       val videoId = videoIdOf(store, s.item, s.season, s.episode)
@@ -405,13 +417,16 @@ fun SourcesPage(store: Store, s: Screen.Sources, nav: Nav) {
     busy = false
   }
   LaunchedEffect(found, subs) { found?.let { SourcesMemo.put(s, it, subs) } }
-  LaunchedEffect(found, busy) { if (found?.sources?.isNotEmpty() == true && !busy) { delay(80); runCatching { first.requestFocus() } } }
+  LaunchedEffect(found, busy) { if (found != null && !busy) { delay(80); runCatching { (if (found?.sources?.isNotEmpty() == true) first else refresh).requestFocus() } } }
 
   Box(Modifier.fillMaxSize()) {
     AsyncImage(img(s.item.backdrop, "w1280"), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     Box(Modifier.fillMaxSize().background(Z.Bg.copy(alpha = 0.84f)))
     Column(Modifier.align(Alignment.Center).width(780.dp).fillMaxHeight(0.9f).background(Z.Surface, Z.Large).padding(28.dp)) {
-      Text("Choose Source", style = MaterialTheme.typography.headlineSmall)
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("Choose Source", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+        if (addons.isNotEmpty() || servers.isNotEmpty()) ZButton("Refresh", ::rescan, Modifier.focusRequester(refresh), icon = Icons.Filled.Refresh)
+      }
       Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         AsyncImage(img(s.item.poster, "w185"), null, Modifier.width(58.dp).aspectRatio(2f / 3f).clip(Z.Small), contentScale = ContentScale.Crop)
         Spacer(Modifier.width(16.dp))

@@ -57,6 +57,7 @@ Needs nothing from you: sports fixtures (ESPN), Skip Intro times (IntroDB, AniSk
 
 ### Discover
 - **Movie Night Match:** everyone scans a QR code and swipes on their phone; the first film or series you all say yes to wins.
+- **Trivia Night:** questions on the TV, A to D on everyone's phones. Rounds include Trailers, Name That Tune (pick the decade or style) and Soundtracks, with real clips, as well as film, TV, anime and general knowledge.
 - **Rabbit Hole:** an entertainment web. Jump from a film to its director, cast, composer, genres, franchise and themes, and on from each of those. Back retraces the trail.
 - **Deep Cuts:** case files of things almost nobody has seen: acclaimed but overlooked, tiny but brilliant, world cinema, forgotten classics, cancelled series.
 - **Franchise Journeys:** Marvel, Star Wars, Alien, Predator, DC, Middle-earth, Wizarding World, Jurassic, Bond, Mission: Impossible, Fast & Furious, Dragon Ball, Attack on Titan, Gundam or any franchise you search for, in recommended, story or release order, with spin-off series and what's coming.
