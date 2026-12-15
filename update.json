@@ -1,5 +1,5 @@
 {
-  "version": "0.39.0",
-  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.39.0.apk",
-  "notes": "What's new in 0.39.0\n\n• Trivia Night, in Discover: everyone scans the code on the TV and answers A, B, C or D on their phone. The first one in picks how many questions per round and the categories: Now Showing (written fresh from this week's trending films and series), Film, Television, Anime & Manga, Cartoons, Music, Video Games and General Knowledge.\n• Faster right answers score more. Scores after every round, and a winner at the end.\n• It finishes with things to watch: the films and series from the quiz, and ones like them."
+  "version": "0.40.0",
+  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.40.0.apk",
+  "notes": "What's new in 0.40.0\n\n• Trivia Night now plays real clips. Three new rounds: Trailers (which film is this?), Name That Tune, and Soundtracks (which film is this music from?).\n• The host picks the music for Name That Tune: a mix, any decade from the 60s to the 2010s, today's hits, rock, film songs or Disney.\n• The timer waits until the clip is playing, so slow loading never costs you points. The TV's screensaver no longer comes on during a game.\n• Choose Source has a Refresh button (press Up from the list). It searches every addon and server again and clears the Unavailable marks."
 }
