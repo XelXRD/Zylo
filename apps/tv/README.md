@@ -111,6 +111,18 @@ Signed with `debug.keystore` (same key as earlier builds), so it installs over t
 
 Emby (Jellyfin's API is close, but untested), notifications, sharing, Xtream films and series.
 
+## Built-in keys
+
+Release builds can carry TMDB, Trakt and TheTVDB keys, so nobody has to paste their own (a key someone does paste still wins). Put them in `~/.gradle/gradle.properties`, never in this repo:
+
+```properties
+zylo.tmdb=your TMDB API key (32 characters) or read access token
+zylo.trakt=your Trakt app's Client ID (not the secret)
+zylo.tvdb=your TheTVDB project API key (a licensed one: no subscriber PIN)
+```
+
+Anyone can pull these out of the APK, which is normal for these services. If one is abused, revoke it on the service's site and build again. Without a TVDB key, the episode order picker is hidden.
+
 ## Sources and content
 
 Zylo comes with no addons, channels, playlists or content. It plays only the sources you add yourself, and you are responsible for having the right to watch them.

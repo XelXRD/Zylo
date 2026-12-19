@@ -174,7 +174,7 @@ class Store(private val open: (String) -> SharedPreferences) {
   private fun layer(k: String) = if (!k.endsWith("_client") && PROFILE_KEYS.any { k.startsWith(it) }) p else g
 
   fun put(k: String, v: String) = layer(k).edit().putString(k, v).apply()
-  fun str(k: String) = layer(k).getString(k, "")!!
+  fun str(k: String) = layer(k).getString(k, "")!!.ifEmpty { if (k == "trakt_client") BuildConfig.TRAKT_CLIENT else "" }
   fun long(k: String) = layer(k).getLong(k, 0)
   fun putLong(k: String, v: Long) = layer(k).edit().putLong(k, v).apply()
 
@@ -224,7 +224,7 @@ class Store(private val open: (String) -> SharedPreferences) {
 
   // ponytail: keys live in app-private storage, not Keystore-encrypted; add that if the Shield is shared or rooted
   var tmdb: String
-    get() = g.getString("tmdb", "")!!
+    get() = g.getString("tmdb", "")!!.ifEmpty { BuildConfig.TMDB_KEY }
     set(v) = put("tmdb", v.trim())
 
   fun debrid(service: String) = g.getString("debrid_$service", "")!!

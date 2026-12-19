@@ -17,6 +17,11 @@ android {
     versionName = "0.40.0"
     // Where Zylo looks for updates: a public GitHub repo's releases ("owner/repo") or a JSON file link. Empty: no checks.
     buildConfigField("String", "UPDATE_FEED", "\"${project.findProperty("zylo.updates") ?: ""}\"")
+    // Built-in keys, so nobody has to paste their own (one they do paste still wins). They live in ~/.gradle/gradle.properties,
+    // never in this public repo. Missing: that service needs the user's own key, as before (TheTVDB is then hidden).
+    buildConfigField("String", "TMDB_KEY", "\"${project.findProperty("zylo.tmdb") ?: ""}\"")
+    buildConfigField("String", "TRAKT_CLIENT", "\"${project.findProperty("zylo.trakt") ?: ""}\"")
+    buildConfigField("String", "TVDB_KEY", "\"${project.findProperty("zylo.tvdb") ?: ""}\"")
   }
   // Same key as the old WebView build, so this installs over it.
   signingConfigs { getByName("debug") { storeFile = file("debug.keystore"); storePassword = "android"; keyAlias = "zylo"; keyPassword = "android" } }

@@ -972,7 +972,7 @@ private val OPEN_SOURCE = """
   Zylo is free software under the GNU GPL 3.0 or later, with no warranty. Its source code: github.com/XelXRD/Zylo
   Apache License 2.0 (apache.org/licenses/LICENSE-2.0): AndroidX, Jetpack Compose and Compose for TV, Media3 (ExoPlayer), Kotlin and kotlinx.coroutines (JetBrains), Coil (Coil Contributors), OkHttp (Square), ZXing (ZXing authors), sherpa-onnx (Xiaomi), downloaded only when Live Captions is turned on.
   GNU GPL 3.0 (gnu.org/licenses/gpl-3.0): Media3 FFmpeg decoder, built by Jellyfin (github.com/jellyfin/jellyfin-androidx-media), which includes FFmpeg (ffmpeg.org, LGPL 2.1 or later).
-  Data: Open Trivia DB (CC BY-SA 4.0), Kometa Anime IDs, tv-logos, Wikipedia (CC BY-SA 4.0). Song previews from Deezer, trailers from YouTube. Channel logos and names belong to their owners.
+  Data: TheTVDB (thetvdb.com) for episode orders, Open Trivia DB (CC BY-SA 4.0), Kometa Anime IDs, tv-logos, Wikipedia (CC BY-SA 4.0). Song previews from Deezer, trailers from YouTube. Channel logos and names belong to their owners.
 """.trimIndent()
 
 @Composable

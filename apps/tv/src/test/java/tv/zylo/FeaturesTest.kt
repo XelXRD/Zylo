@@ -712,3 +712,22 @@ class ExtrasTest {
     assertEquals(listOf("e", "c"), Challenges.deal(listOf("d", "a", "c"), pool, setOf("a", "b", "d"), 3)) // pool runs dry: slot dropped
   }
 }
+
+class TvdbTest {
+  private fun tvdb(id: Int, s: Int, n: Int, aired: String?) = org.json.JSONObject().put("id", id).put("seasonNumber", s).put("number", n).put("name", "T$id").apply { aired?.let { put("aired", it) } }
+  private fun tmdb(s: Int, n: Int, aired: String) = s to org.json.JSONObject().put("episode_number", n).put("air_date", aired).put("name", "S${s}E$n").put("still_path", "/s$s$n.jpg")
+
+  @Test fun matchesTvdbOrderToTmdbByAirDate() {
+    // TMDB airs it as S1E1, S1E2 (same day), S1E3; TVDB's DVD order puts the third first and splits the rest into season 2.
+    val got = Tvdb.arrange(
+      listOf(tvdb(1, 1, 1, "2020-01-08"), tvdb(2, 2, 1, "2020-01-01"), tvdb(3, 2, 2, "2020-01-01"), tvdb(4, 2, 3, null)),
+      listOf(tmdb(1, 1, "2020-01-01"), tmdb(1, 2, "2020-01-01"), tmdb(1, 3, "2020-01-08")),
+    )
+    assertEquals(listOf(1, 2), got.keys.sorted())
+    fun plays(e: org.json.JSONObject) = if (e.has("play_season")) e.getInt("play_season") to e.getInt("play_episode") else null
+    assertEquals(listOf(1 to 3), got.getValue(1).map(::plays))
+    assertEquals(listOf(1 to 1, 1 to 2, null), got.getValue(2).map(::plays))
+    assertEquals("/s13.jpg", got.getValue(1).single().getString("still_path")) // TMDB's still for the matched episode
+    assertEquals(3, got.getValue(2)[2].getInt("episode_number")) // unmatched: still listed, by TVDB's number
+  }
+}

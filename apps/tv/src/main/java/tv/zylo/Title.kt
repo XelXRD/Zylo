@@ -109,6 +109,29 @@ fun TitlePage(store: Store, item: Item, nav: Nav) {
     val n = season ?: return@LaunchedEffect
     episodes = runCatching { withContext(Dispatchers.IO) { t.season(item.id, n).optJSONArray("episodes")?.objects().orEmpty() } }.getOrDefault(emptyList())
   }
+  // TheTVDB's other episode orders (DVD, absolute…): "" is TMDB's own. A TVDB order loads the whole series at once.
+  var order by rememberSaveable { mutableStateOf("") }
+  var orders by remember { mutableStateOf<List<Tvdb.Order>>(emptyList()) }
+  var tvdbSeasons by remember { mutableStateOf<Map<Int, List<JSONObject>>?>(null) }
+  var tvdbSeason by remember { mutableStateOf<Int?>(null) }
+  val tvdbId = d?.optJSONObject("external_ids")?.optInt("tvdb_id")?.takeIf { it > 0 }
+  LaunchedEffect(tvdbId) {
+    if (tv && tvdbId != null && Tvdb.available) orders = withContext(Dispatchers.IO) { runCatching { Tvdb.orders(tvdbId) }.getOrDefault(emptyList()) }
+  }
+  LaunchedEffect(order, tvdbId) {
+    tvdbSeasons = null
+    if (order.isEmpty() || tvdbId == null) return@LaunchedEffect
+    val got = withContext(Dispatchers.IO) {
+      runCatching {
+        val tmdbEps = seasons.flatMap { s -> s.optInt("season_number").let { n -> t.season(item.id, n).optJSONArray("episodes")?.objects().orEmpty().map { n to it } } }
+        Tvdb.arrange(Tvdb.episodes(tvdbId, order), tmdbEps)
+      }.getOrDefault(emptyMap())
+    }
+    // Open on the season holding your next episode, as TMDB's order does.
+    tvdbSeason = got.entries.firstOrNull { (_, eps) -> eps.any { it.optInt("play_season", -1) == next?.season && it.optInt("play_episode") == next?.episode } }?.key
+      ?: got.keys.sorted().let { k -> k.firstOrNull { it > 0 } ?: k.firstOrNull() }
+    tvdbSeasons = got
+  }
   RestoreFocus(focus, d != null)
 
   var recs by remember(item) { mutableStateOf<List<Item>>(emptyList()) }
@@ -201,7 +224,9 @@ fun TitlePage(store: Store, item: Item, nav: Nav) {
         }
         }
         when (tabs[selected]) {
-          "Episodes" -> Episodes(store, item, seasons, season, episodes, focus, nav, next) { season = it }
+          "Episodes" -> if (order.isEmpty()) Episodes(store, item, seasons, season, episodes, focus, nav, next, orders, order, { order = it }) { season = it }
+            else Episodes(store, item, tvdbSeasons.orEmpty().keys.sorted().map { JSONObject().put("season_number", it) }, tvdbSeason,
+              tvdbSeasons?.get(tvdbSeason).orEmpty(), focus, nav, next, orders, order, { order = it }) { tvdbSeason = it }
           "Overview" -> Column {
             Overview(d!!, tv)
             Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -230,12 +255,20 @@ fun TitlePage(store: Store, item: Item, nav: Nav) {
 }
 
 @Composable
-private fun Episodes(store: Store, item: Item, seasons: List<JSONObject>, season: Int?, episodes: List<JSONObject>, focus: FocusMemory, nav: Nav, next: Target?, pick: (Int) -> Unit) = Column(Modifier.padding(top = 16.dp)) {
+private fun Episodes(store: Store, item: Item, seasons: List<JSONObject>, season: Int?, episodes: List<JSONObject>, focus: FocusMemory, nav: Nav, next: Target?,
+  orders: List<Tvdb.Order>, order: String, pickOrder: (String) -> Unit, pick: (Int) -> Unit) = Column(Modifier.padding(top = 16.dp)) {
+  // Episodes in a TheTVDB order carry the TMDB season and episode they are (play_…): that's what plays and what's tracked.
+  fun playAs(e: JSONObject) = if (!e.has("season")) (season ?: 0) to e.optInt("episode_number") else if (e.has("play_season")) e.optInt("play_season") to e.optInt("play_episode") else null
   // The row starts on your next episode, and moving down into it lands there.
   val row = rememberLazyListState()
-  val upTo = if (next?.season == season) episodes.indexOfFirst { it.optInt("episode_number") == next?.episode } else -1
+  val upTo = episodes.indexOfFirst { playAs(it) == (next?.season to next?.episode) }
   LaunchedEffect(upTo) { if (upTo > 0) row.scrollToItem(upTo) }
   val upToCard = remember { FocusRequester() }
+  if (orders.isNotEmpty()) LazyRow(Modifier.bleed(Z.Pad).padding(bottom = 8.dp), contentPadding = PaddingValues(horizontal = Z.Pad, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    item { Chip("Aired Order", order.isEmpty()) { pickOrder("") } }
+    items(orders) { o -> Chip(o.name, o.type == order) { pickOrder(o.type) } }
+    if (order.isNotEmpty()) item { Text("Episode order from TheTVDB", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = Z.Muted) }
+  }
   LazyRow(Modifier.bleed(Z.Pad), contentPadding = PaddingValues(horizontal = Z.Pad, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
     items(seasons) { s ->
       val n = s.optInt("season_number")
@@ -246,10 +279,11 @@ private fun Episodes(store: Store, item: Item, seasons: List<JSONObject>, season
     itemsIndexed(episodes, key = { _, it -> it.optInt("id") }) { i, e ->
       val s = season ?: 0
       val n = e.optInt("episode_number")
-      val w = store.watch(progressKey(item, s, n))
-      val watched = store.watched(progressKey(item, s, n))
+      val plays = playAs(e)
+      val w = plays?.let { store.watch(progressKey(item, it.first, it.second)) }
+      val watched = plays != null && store.watched(progressKey(item, plays.first, plays.second))
       Column(Modifier.width(220.dp)) {
-        ZCard({ nav.push(Screen.Sources(item, s, n, e.optString("name"), autoplay = true)) },
+        ZCard({ plays?.let { nav.push(Screen.Sources(item, it.first, it.second, e.optString("name"), autoplay = true)) } },
           Modifier.then(if (i == upTo) Modifier.focusRequester(upToCard) else Modifier).focusMemory(focus, "ep/$s/$n").fillMaxWidth().aspectRatio(16f / 9f)) {
           Box(Modifier.fillMaxSize()) {
             Artwork(img(e.str("still_path"), "w300") ?: img(item.backdrop, "w300"), e.optString("name"))
@@ -257,7 +291,7 @@ private fun Episodes(store: Store, item: Item, seasons: List<JSONObject>, season
           }
         }
         Text("$n. ${e.optString("name")}", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        MetaLine(listOfNotNull(e.optInt("runtime").takeIf { it > 0 }?.let { "${it}m" }, e.str("air_date"), "Watched".takeIf { watched }))
+        MetaLine(listOfNotNull(e.optInt("runtime").takeIf { it > 0 }?.let { "${it}m" }, e.str("air_date"), "Watched".takeIf { watched }, "Can't play: not matched to TMDB".takeIf { plays == null }))
         Text(e.optString("overview"), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = Z.Text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
       }
     }
