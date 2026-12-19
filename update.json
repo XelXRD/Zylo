@@ -1,5 +1,5 @@
 {
-  "version": "0.41.0",
-  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.41.0.apk",
-  "notes": "What's new in 0.41.0\n\n• No setup needed for TMDB and Trakt: Zylo comes ready to use. Just sign in to Trakt with the on-screen code.\n• Series can switch episode order: Aired, DVD, Absolute and more, from TheTVDB. Episodes still play and track as normal.\n• My Lists: Films is now Movies, like the rest of the app.\n• The Zylo icon now shows on the Fire TV home screen.\n• Settings › About lists the open-source software inside Zylo, which is now free software under the GNU GPL."
+  "version": "0.41.1",
+  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.41.1.apk",
+  "notes": "What's new in 0.41.1\n\n• Zylo now says \"movies\" everywhere, matching the Movies section: home rows, Movie Night, Trivia, Explore and Settings."
 }
