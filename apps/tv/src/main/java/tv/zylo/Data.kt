@@ -25,7 +25,7 @@ val UA = "Zylo/${BuildConfig.VERSION_NAME} (Android TV)"
 
 class HttpError(val code: Int, message: String) : Exception(message)
 
-// OkHttp, as Stremio and Nuvio use: Cloudflare-fronted addon hosts (ElfHosted, Torrentio…) answer 403 to Android's
+// OkHttp, as Stremio and Nuvio use: Cloudflare-fronted addon hosts answer 403 to Android's
 // built-in HttpURLConnection even when a browser on the same connection gets through. It also does PATCH natively.
 private val client = OkHttpClient.Builder().followRedirects(true).build()
 

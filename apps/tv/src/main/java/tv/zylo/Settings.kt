@@ -967,6 +967,14 @@ private fun Addons(store: Store) {
   }
 }
 
+/** The licences of everything built into the app, which they ask to be shown wherever it's distributed. Keep in step with build.gradle.kts. */
+private val OPEN_SOURCE = """
+  Zylo is free software under the GNU GPL 3.0 or later, with no warranty. Its source code: github.com/XelXRD/Zylo
+  Apache License 2.0 (apache.org/licenses/LICENSE-2.0): AndroidX, Jetpack Compose and Compose for TV, Media3 (ExoPlayer), Kotlin and kotlinx.coroutines (JetBrains), Coil (Coil Contributors), OkHttp (Square), ZXing (ZXing authors), sherpa-onnx (Xiaomi), downloaded only when Live Captions is turned on.
+  GNU GPL 3.0 (gnu.org/licenses/gpl-3.0): Media3 FFmpeg decoder, built by Jellyfin (github.com/jellyfin/jellyfin-androidx-media), which includes FFmpeg (ffmpeg.org, LGPL 2.1 or later).
+  Data: Open Trivia DB (CC BY-SA 4.0), Kometa Anime IDs, tv-logos, Wikipedia (CC BY-SA 4.0). Song previews from Deezer, trailers from YouTube. Channel logos and names belong to their owners.
+""".trimIndent()
+
 @Composable
 private fun About(store: Store) = Column(Modifier.verticalScroll(rememberScrollState())) {
   Logo(40.dp)
@@ -976,6 +984,13 @@ private fun About(store: Store) = Column(Modifier.verticalScroll(rememberScrollS
     "Film and TV information and artwork come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.",
     Modifier.padding(top = 8.dp).fillMaxWidth(0.8f), style = MaterialTheme.typography.bodySmall, color = Z.Muted,
   )
+  androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.tmdb_logo), "TMDB", Modifier.padding(top = 10.dp).height(36.dp))
+  Text(
+    "Zylo plays only the sources you add: it comes with no addons, channels or content of its own.",
+    Modifier.padding(top = 16.dp).fillMaxWidth(0.8f), style = MaterialTheme.typography.bodySmall, color = Z.Muted,
+  )
+  Text("Open-source software", Modifier.padding(top = 28.dp), style = MaterialTheme.typography.titleMedium)
+  Text(OPEN_SOURCE, Modifier.padding(top = 6.dp).fillMaxWidth(0.8f), style = MaterialTheme.typography.bodySmall, color = Z.Muted)
   if (Updates.feed.isNotBlank()) ZButton("Check for Updates", { Updates.asked++ }, Modifier.padding(top = 16.dp))
   // The last crash, so it can be photographed and sent for fixing.
   var crash by remember { mutableStateOf(store.str("last_crash")) }

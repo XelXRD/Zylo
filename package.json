@@ -1,6 +1,7 @@
 {
   "name": "zylo",
   "private": true,
+  "license": "GPL-3.0-or-later",
   "packageManager": "pnpm@10.28.0",
   "scripts": {
     "dev:api": "pnpm --filter @zylo/api dev",

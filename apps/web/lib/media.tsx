@@ -47,10 +47,11 @@ export function TmdbAttribution() {
   return (
     <footer className="mx-auto mt-24 max-w-6xl px-6 text-xs leading-relaxed text-ink-3">
       <div className="border-t border-line py-8">
-      <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" className="font-semibold text-ink-2 hover:text-ink">
-        TMDB
-      </a>{" "}
-      · This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
+      <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" className="mb-3 block w-fit">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a fixed-size SVG needs no image optimisation */}
+        <img src="/tmdb.svg" alt="TMDB" className="h-8 w-auto" />
+      </a>
+      This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
       </div>
     </footer>
   );

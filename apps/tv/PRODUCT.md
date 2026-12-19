@@ -10,7 +10,7 @@ Android TV / Google TV, with NVIDIA Shield as the reference device. The app is n
 
 ## Users
 
-Self-hosters and media power users who already run some or all of: Stremio addons (Torrentio, Comet, MediaFusion and others), a debrid service (TorBox, Real-Debrid, Premiumize), Trakt, AniList or MyAnimeList, Plex or Jellyfin, and an Xtream Codes Live TV provider. They usually juggle several apps for these services. They are comfortable pasting API keys and Client IDs, but they use Zylo at the TV with a remote, often with other people in the room.
+Self-hosters and media power users who already run some or all of: Stremio addons, a debrid service (TorBox, Real-Debrid, Premiumize), Trakt, AniList or MyAnimeList, Plex or Jellyfin, and an Xtream Codes Live TV provider. They usually juggle several apps for these services. They are comfortable pasting API keys and Client IDs, but they use Zylo at the TV with a remote, often with other people in the room.
 
 Some households have several viewers. Each person has a profile, and children use rating-limited kids profiles.
 

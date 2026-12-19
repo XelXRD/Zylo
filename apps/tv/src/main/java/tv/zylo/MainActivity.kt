@@ -434,8 +434,9 @@ private fun TrailerView(
         webChromeClient = WebChromeClient()
         tag = bridge
         addJavascriptInterface(bridge, "Zylo")
-        // An https base URL gives YouTube the referrer it requires for embeds.
-        loadDataWithBaseURL("https://zylo.tv/", trailerHtml(youtubeKey, sound, cover, start), "text/html", "utf-8", null)
+        // An https base URL gives YouTube the referrer it requires for embeds. It must be an address we own (the
+        // project's GitHub Pages one), not someone else's domain.
+        loadDataWithBaseURL("https://xelxrd.github.io/", trailerHtml(youtubeKey, sound, cover, start), "text/html", "utf-8", null)
       }.also { v -> owner?.let { TrailerHandoff.register(it, youtubeKey, v) } }
     },
     onRelease = { if (TrailerHandoff.release(it)) it.destroy() },

@@ -126,3 +126,9 @@ TEST_DATABASE_URL=postgresql://zylo:zylo@localhost:5432/zylo_test pnpm test
 - **The tracker wins on import** for status and score; only progress Zylo hasn't sent yet is kept over it. Removing a title on the tracker removes it here.
 - Also fixed: marking the same episode watched twice in one second (a double-click) no longer errors, and the Trakt and Anime sections in Settings update as soon as an admin saves the apps further down the page.
 - Not yet: editing anime status or score from Zylo, manga, tracker stats and activity, and a manual "this is the right match" override when Kometa's list is wrong.
+
+## Licence
+
+Copyright (C) 2026 Xelins. Zylo is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License, version 3](LICENSE) or (at your option) any later version. It comes with no warranty. The TV app includes software under other licences, listed in its Settings › About.
+
+Zylo comes with no addons, channels, playlists or content. It plays only the sources you add yourself, and you are responsible for having the right to watch them.

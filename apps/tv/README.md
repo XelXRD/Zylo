@@ -18,7 +18,7 @@ Everything is set up on the TV, under **Settings** (the gear in the top bar). A 
 | **TorBox** | One debrid service to play torrent sources | Settings › Debrid Services | API key from [torbox.app/settings](https://torbox.app/settings) |
 | **Real-Debrid** | As above | Settings › Debrid Services | API token from [real-debrid.com/apitoken](https://real-debrid.com/apitoken) |
 | **Premiumize** | As above | Settings › Debrid Services | API key from [premiumize.me/account](https://www.premiumize.me/account) |
-| **Stremio addons** | For sources and subtitles | Settings › Addons › Add from Phone (scan the QR code and paste) or type the link | Configure the addon on its own website (Torrentio, Comet, MediaFusion, OpenSubtitles…), then copy its install link (the one ending in `manifest.json`) |
+| **Stremio addons** | For sources and subtitles | Settings › Addons › Add from Phone (scan the QR code and paste) or type the link | Configure the addon on its own website (OpenSubtitles, for example), then copy its install link (the one ending in `manifest.json`) |
 | **Syncler packages** | Optional, more sources | Settings › Addons, same as above | A Syncler Express package or vendor link |
 | **Plex** | Optional: your own library as a source | Settings › Media Servers › Plex | Sign in with the code shown at [plex.tv/link](https://plex.tv/link); your server is found automatically |
 | **Jellyfin** | Optional: your own library as a source | Settings › Media Servers › Jellyfin | Your server's address, username and password |
@@ -110,3 +110,7 @@ Signed with `debug.keystore` (same key as earlier builds), so it installs over t
 ## Not yet
 
 Emby (Jellyfin's API is close, but untested), notifications, sharing, Xtream films and series.
+
+## Sources and content
+
+Zylo comes with no addons, channels, playlists or content. It plays only the sources you add yourself, and you are responsible for having the right to watch them.
