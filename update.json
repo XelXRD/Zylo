@@ -1,5 +1,5 @@
 {
-  "version": "0.40.0",
-  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.40.0.apk",
-  "notes": "What's new in 0.40.0\n\n• Trivia Night now plays real clips. Three new rounds: Trailers (which film is this?), Name That Tune, and Soundtracks (which film is this music from?).\n• The host picks the music for Name That Tune: a mix, any decade from the 60s to the 2010s, today's hits, rock, film songs or Disney.\n• The timer waits until the clip is playing, so slow loading never costs you points. The TV's screensaver no longer comes on during a game.\n• Choose Source has a Refresh button (press Up from the list). It searches every addon and server again and clears the Unavailable marks."
+  "version": "0.41.0",
+  "apk": "https://raw.githubusercontent.com/XelXRD/Zylo/main/releases/zylo-tv-0.41.0.apk",
+  "notes": "What's new in 0.41.0\n\n• No setup needed for TMDB and Trakt: Zylo comes ready to use. Just sign in to Trakt with the on-screen code.\n• Series can switch episode order: Aired, DVD, Absolute and more, from TheTVDB. Episodes still play and track as normal.\n• My Lists: Films is now Movies, like the rest of the app.\n• The Zylo icon now shows on the Fire TV home screen.\n• Settings › About lists the open-source software inside Zylo, which is now free software under the GNU GPL."
 }
