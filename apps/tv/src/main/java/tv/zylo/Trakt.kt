@@ -369,7 +369,7 @@ object Trakt {
       }
       store.putLong("trakt_synced", System.currentTimeMillis())
       store.setStatus("trakt", "ok")
-      Outbox.log(store, "trakt", "Synced from Trakt", "${movies.size} films and $episodes episodes watched (${shows.size} series).", true)
+      Outbox.log(store, "trakt", "Synced from Trakt", "${movies.size} movies and $episodes episodes watched (${shows.size} series).", true)
     }
   }
 

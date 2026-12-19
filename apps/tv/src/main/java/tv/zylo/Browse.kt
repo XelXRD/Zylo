@@ -830,7 +830,7 @@ fun SearchPage(store: Store, nav: Nav, focus: FocusMemory) {
     }
     val r = results
     when {
-      r == null -> Text(if (withLive) "Search films, series, anime, channels, the TV guide and fixtures." else "Search films, series and anime.", Modifier.padding(Z.Pad), color = Z.Text2)
+      r == null -> Text(if (withLive) "Search movies, series, anime, channels, the TV guide and fixtures." else "Search movies, series and anime.", Modifier.padding(Z.Pad), color = Z.Text2)
       r.isEmpty() && live.isEmpty() -> Text("Nothing found for “${query.trim()}”.", Modifier.padding(Z.Pad), color = Z.Text2)
       else -> Column(Modifier.padding(top = 12.dp)) {
         if (live.isNotEmpty()) LiveHitRow(store, "On Live TV", live, focus, nav)
@@ -851,7 +851,7 @@ fun SearchBox(value: String, onChange: (String) -> Unit, autoFocus: Boolean, mod
       setStroke((2 * density).toInt(), (if (focused) Z.Text else Z.Border).toArgb())
     }
     setSingleLine()
-    hint = "Films, series, anime"
+    hint = "Movies, series, anime"
     setText(value)
     setSelection(value.length)
     textSize = 17f

@@ -116,7 +116,7 @@ class TriviaGame {
     const val REVEAL_MS = 6_000L
     const val SCORES_MS = 7_000L
     /** Name → Open Trivia DB category (0: written from TMDB trending; below 0: the rounds with clips, TriviaClips). */
-    val CATEGORIES = linkedMapOf("Now Showing" to 0, "Trailers" to -1, "Name That Tune" to -2, "Soundtracks" to -3, "Film" to 11, "Television" to 14, "Anime & Manga" to 31, "Cartoons" to 32,
+    val CATEGORIES = linkedMapOf("Now Showing" to 0, "Trailers" to -1, "Name That Tune" to -2, "Soundtracks" to -3, "Movie" to 11, "Television" to 14, "Anime & Manga" to 31, "Cartoons" to 32,
       "Music" to 12, "Video Games" to 15, "General Knowledge" to 9)
     /** Categories whose answers are often films or series, so we look them up on TMDB for the recommendations. */
     val SCREEN = setOf(11, 14, 31, 32)
@@ -179,7 +179,7 @@ object TriviaSource {
       val q = when (i % 3) {
         0 -> others.filter { it.type == item.type }.take(3).takeIf { it.size == 3 }?.let { wrong ->
           val all = (wrong + item).shuffled(rnd)
-          TriviaQ("Which ${if (item.type == "movie") "film" else "series"} is this? “${redact(item.overview, item.title)}”", all.map { it.title }, all.indexOf(item), "Now Showing", listOf(item))
+          TriviaQ("Which ${if (item.type == "movie") "movie" else "series"} is this? “${redact(item.overview, item.title)}”", all.map { it.title }, all.indexOf(item), "Now Showing", listOf(item))
         }
         1 -> {
           val y = item.year.toInt()

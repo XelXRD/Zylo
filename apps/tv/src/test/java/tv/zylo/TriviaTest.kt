@@ -79,6 +79,6 @@ class TriviaTest {
     val qs = TriviaSource.written(pool, 6, Random(1))
     assertEquals(6, qs.size)
     qs.forEach { assertEquals(4, it.answers.size); assertTrue(it.correct in 0..3); assertTrue(it.about.isNotEmpty()) }
-    assertFalse(qs.any { q -> q.text.startsWith("Which film") && q.about[0].title in q.text })
+    assertFalse(qs.any { q -> q.text.startsWith("Which movie") && q.about[0].title in q.text })
   }
 }

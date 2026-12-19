@@ -29,7 +29,7 @@ object TriviaClips {
   val MUSIC = linkedMapOf(
     "A mix" to listOf(1470022445, 867825522, 878989033, 248297032, 14917741483), "60s" to listOf(620264073), "70s" to listOf(1470022445),
     "80s" to listOf(867825522), "90s" to listOf(878989033), "2000s" to listOf(248297032), "2010s" to listOf(14917741483),
-    "Today's hits" to listOf(3155776842), "Rock" to listOf(1306931615), "Film songs" to listOf(5095989844, 754776991), "Disney" to listOf(1962379246, 11817251201),
+    "Today's hits" to listOf(3155776842), "Rock" to listOf(1306931615), "Movie songs" to listOf(5095989844, 754776991), "Disney" to listOf(1962379246, 11817251201),
   )
   /** A few more than asked for, so one that won't play is replaced rather than missed. */
   private const val SPARE = 3
@@ -81,7 +81,7 @@ object TriviaClips {
 
   private fun trailers(store: Store, films: List<Item>, n: Int): List<TriviaQ> {
     val t = Tmdb(store.tmdb)
-    return films.asSequence().mapNotNull { f -> Tmdb.trailer(t.preview(f))?.let { which("Which film is this trailer for?", f, films, "Trailers", Clip(youtube = it)) } }.take(n).toList()
+    return films.asSequence().mapNotNull { f -> Tmdb.trailer(t.preview(f))?.let { which("Which movie is this trailer for?", f, films, "Trailers", Clip(youtube = it)) } }.take(n).toList()
   }
 
   /** Each film's best-known track from its soundtrack album; films without one on Deezer are passed over. */
@@ -90,7 +90,7 @@ object TriviaClips {
       val album = getJson("$DEEZER/search/album?limit=15&q=" + enc("${f.title} soundtrack")).optJSONArray("data")?.objects()
         ?.firstOrNull { it.optInt("nb_tracks") >= 5 && isSoundtrackOf(it.optString("title"), f.title) } ?: return@runCatching null
       val s = songs(getJson("$DEEZER/album/${album.optLong("id")}/tracks?limit=100")).firstOrNull() ?: return@runCatching null
-      which("Which film is this music from?", f, films, "Soundtracks", Clip(track = s.id, title = s.title, by = s.artist))
+      which("Which movie is this music from?", f, films, "Soundtracks", Clip(track = s.id, title = s.title, by = s.artist))
     }.getOrNull()
   }.take(n).toList()
 

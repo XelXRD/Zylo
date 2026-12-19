@@ -78,7 +78,7 @@ val FRANCHISES = listOf(
     recommended = listOf("Predator", "Predator 2", "Prey", "Predators", "Predator: Killer of Killers", "Predator: Badlands", "The Predator"),
     advice = "Start with the 1987 original, then jump to Prey: the two best. The rest are for completists."),
   Franchise("DC", "🦇", "Superman, Batman and the rest", keywords = listOf("dc extended universe (dceu)", "dc universe (dcu)", "dc extended universe"),
-    collections = listOf("The Dark Knight"), advice = "The DC films come in separate universes: the Dark Knight trilogy stands alone; the DCEU runs from Man of Steel."),
+    collections = listOf("The Dark Knight"), advice = "The DC movies come in separate universes: the Dark Knight trilogy stands alone; the DCEU runs from Man of Steel."),
   Franchise("Middle-earth", "💍", "One journey to rule them all", collections = listOf("The Lord of the Rings", "The Hobbit"),
     searches = listOf("tv:The Lord of the Rings: The Rings of Power", "movie:The Lord of the Rings: The War of the Rohirrim"),
     story = listOf("The Lord of the Rings: The Rings of Power", "The Hobbit: An Unexpected Journey", "The Hobbit: The Desolation of Smaug", "The Hobbit: The Battle of the Five Armies",
@@ -88,7 +88,7 @@ val FRANCHISES = listOf(
     story = listOf("Fantastic Beasts and Where to Find Them", "Fantastic Beasts: The Crimes of Grindelwald", "Fantastic Beasts: The Secrets of Dumbledore",
       "Harry Potter and the Philosopher's Stone", "Harry Potter and the Chamber of Secrets", "Harry Potter and the Prisoner of Azkaban", "Harry Potter and the Goblet of Fire",
       "Harry Potter and the Order of the Phoenix", "Harry Potter and the Half-Blood Prince", "Harry Potter and the Deathly Hallows: Part 1", "Harry Potter and the Deathly Hallows: Part 2"),
-    advice = "The eight Harry Potter films first; Fantastic Beasts after, as a prequel."),
+    advice = "The eight Harry Potter movies first; Fantastic Beasts after, as a prequel."),
   Franchise("Jurassic", "🦖", "Life finds a way", collections = listOf("Jurassic Park", "Jurassic World")),
   Franchise("James Bond", "🍸", "Every 007 mission", collections = listOf("James Bond")),
   Franchise("Mission: Impossible", "💣", "Should you choose to accept it", collections = listOf("Mission: Impossible")),
@@ -156,7 +156,7 @@ fun FranchisesPage(store: Store, nav: Nav) {
     LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
     Column(Modifier.fillMaxSize().padding(horizontal = Z.Pad, vertical = 36.dp)) {
       Text("Franchise Journeys", style = MaterialTheme.typography.displaySmall)
-      Text("Every film and series in a universe, in release order, story order or the order we'd recommend.", Modifier.padding(top = 6.dp, bottom = 20.dp),
+      Text("Every movie and series in a universe, in release order, story order or the order we'd recommend.", Modifier.padding(top = 6.dp, bottom = 20.dp),
         style = MaterialTheme.typography.bodyLarge, color = Z.Text2)
       LazyVerticalGrid(GridCells.Fixed(5), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         itemsIndexed(FRANCHISES + Franchise("Find another…", "🔎", "Search any franchise")) { i, fr ->
@@ -189,7 +189,7 @@ private fun JourneyPage(store: Store, f: Franchise, nav: Nav) {
     Column(Modifier.padding(horizontal = Z.Pad)) {
       Text(f.name, style = MaterialTheme.typography.displaySmall)
       val seen = list?.count { seenBefore(store, it.item) } ?: 0
-      MetaLine(listOfNotNull(list?.let { "${it.size} films and series" }, list?.let { "You've seen $seen" },
+      MetaLine(listOfNotNull(list?.let { "${it.size} movies and series" }, list?.let { "You've seen $seen" },
         list?.count { it.date.isEmpty() || it.date > today }?.takeIf { it > 0 }?.let { "$it coming" }), Modifier.padding(top = 4.dp))
       Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { orders.forEach { o -> Chip(o, o == order) { order = o } } }
       val note = when (order) {
@@ -213,7 +213,7 @@ private fun JourneyPage(store: Store, f: Franchise, nav: Nav) {
               Spacer(Modifier.width(14.dp))
               Column(Modifier.weight(1f)) {
                 Text(s.item.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                MetaLine(listOfNotNull(if (s.item.type == "tv") "Series" else "Film", s.date.take(4).ifEmpty { null }))
+                MetaLine(listOfNotNull(if (s.item.type == "tv") "Series" else "Movie", s.date.take(4).ifEmpty { null }))
               }
               when {
                 coming -> Text(if (s.date.isEmpty()) "Coming" else "Coming ${s.date}", Modifier.background(Z.Red, Z.Small).padding(horizontal = 8.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium)
@@ -241,19 +241,19 @@ private fun studio(t: Tmdb, name: String, n: Int) = t.get("/search/company?query
 }.orEmpty()
 
 val CHALLENGES = listOf(
-  Challenge("scifi10", "🚀", "The 10 Greatest Sci-Fi Films", "The highest rated, by a lot of people") { it.list("/discover/movie?with_genres=878&vote_count.gte=8000&sort_by=vote_average.desc", "movie").take(10) },
+  Challenge("scifi10", "🚀", "The 10 Greatest Sci-Fi Movies", "The highest rated, by a lot of people") { it.list("/discover/movie?with_genres=878&vote_count.gte=8000&sort_by=vote_average.desc", "movie").take(10) },
   Challenge("horror7", "🔪", "7 Days of Horror", "One a night. Lights off.") { it.list("/discover/movie?with_genres=27&vote_count.gte=3000&sort_by=vote_average.desc", "movie").take(7) },
-  Challenge("nolan", "🌀", "The Christopher Nolan Collection", "Every film, in order") { directed(it, "Christopher Nolan") },
+  Challenge("nolan", "🌀", "The Christopher Nolan Collection", "Every movie, in order") { directed(it, "Christopher Nolan") },
   Challenge("ghibli", "🍃", "Studio Ghibli Journey", "The studio's best, oldest first") { studio(it, "Studio Ghibli", 15) },
-  Challenge("90min", "⏱️", "The 90-Minute Challenge", "Ten great films, none over 90 minutes") { it.list("/discover/movie?with_runtime.gte=70&with_runtime.lte=90&vote_count.gte=2000&sort_by=vote_average.desc", "movie").take(10) },
+  Challenge("90min", "⏱️", "The 90-Minute Challenge", "Ten great movies, none over 90 minutes") { it.list("/discover/movie?with_runtime.gte=70&with_runtime.lte=90&vote_count.gte=2000&sort_by=vote_average.desc", "movie").take(10) },
   Challenge("kubrick", "🎥", "The Kubrick Collection", "From Paths of Glory to Eyes Wide Shut") { directed(it, "Stanley Kubrick") },
   Challenge("tarantino", "🩸", "Tarantino in Order", "All of them, as they came out") { directed(it, "Quentin Tarantino") },
   Challenge("pixar", "💡", "The Pixar Marathon", "The best of Pixar") { studio(it, "Pixar", 12) },
-  Challenge("world10", "🌍", "Around the World in 10 Films", "The best film in ten languages") { t ->
+  Challenge("world10", "🌍", "Around the World in 10 Movies", "The best movie in ten languages") { t ->
     listOf("ko", "fr", "it", "ja", "es", "de", "sv", "fa", "hi", "pt").mapNotNull { l -> runCatching { t.list("/discover/movie?with_original_language=$l&vote_count.gte=1000&sort_by=vote_average.desc", "movie").firstOrNull() }.getOrNull() }
   },
   Challenge("80s", "📼", "Best of the 80s", "Ten essentials from the decade") { it.list("/discover/movie?primary_release_date.gte=1980-01-01&primary_release_date.lte=1989-12-31&vote_count.gte=3000&sort_by=vote_average.desc", "movie").take(10) },
-  Challenge("fincher", "🔍", "The David Fincher Files", "Every film, in order") { directed(it, "David Fincher") },
+  Challenge("fincher", "🔍", "The David Fincher Files", "Every movie, in order") { directed(it, "David Fincher") },
   Challenge("villeneuve", "🏜️", "Denis Villeneuve in Order", "From Incendies to Dune") { directed(it, "Denis Villeneuve") },
   Challenge("wes", "🎨", "The Wes Anderson Collection", "Symmetry, in order") { directed(it, "Wes Anderson") },
   Challenge("70s", "🕺", "Best of the 70s", "Ten essentials from the decade") { it.list("/discover/movie?primary_release_date.gte=1970-01-01&primary_release_date.lte=1979-12-31&vote_count.gte=2000&sort_by=vote_average.desc", "movie").take(10) },

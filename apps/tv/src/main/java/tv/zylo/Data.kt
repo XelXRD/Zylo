@@ -477,9 +477,9 @@ class RowSpec(val title: String, val path: String, val type: String?, val ranked
 fun kidsRows(level: Int): List<RowSpec> {
   val cert = "certification_country=GB&certification.lte=${Ratings.LEVELS[level]}&sort_by=popularity.desc"
   return listOf(
-    RowSpec("Family Films", "/discover/movie?with_genres=10751&$cert", "movie"),
+    RowSpec("Family Movies", "/discover/movie?with_genres=10751&$cert", "movie"),
     RowSpec("Kids' Series", "/discover/tv?with_genres=10762&sort_by=popularity.desc", "tv"),
-    RowSpec("Animated Films", "/discover/movie?with_genres=16&$cert", "movie"),
+    RowSpec("Animated Movies", "/discover/movie?with_genres=16&$cert", "movie"),
     RowSpec("Family Series", "/discover/tv?with_genres=10751&sort_by=popularity.desc", "tv"),
     RowSpec("Animated Series", "/discover/tv?with_genres=16&with_original_language=en&sort_by=popularity.desc", "tv"),
     RowSpec("Family Favourites", "/discover/movie?with_genres=10751&vote_count.gte=500&certification_country=GB&certification.lte=${Ratings.LEVELS[level]}&sort_by=vote_average.desc", "movie"),
@@ -497,7 +497,7 @@ fun homeRows(store: Store): List<RowSpec> {
   // Rows you pinned from My Lists come first; a home row with the same name gives way to yours.
   return (HomePins.specs(store) + trakt + listOf(
     // What everyone's watching today (TMDB trending, worldwide): ranked, no Show More.
-    RowSpec("Top 10 Films Today", "", null, ranked = true) { it.list("/trending/movie/day", "movie").take(10) },
+    RowSpec("Top 10 Movies Today", "", null, ranked = true) { it.list("/trending/movie/day", "movie").take(10) },
     RowSpec("Top 10 Series Today", "", null, ranked = true) { it.list("/trending/tv/day", "tv").take(10) },
     RowSpec("Popular Series", "/tv/popular", "tv"),
   ) + listOfNotNull(
@@ -506,13 +506,13 @@ fun homeRows(store: Store): List<RowSpec> {
   ) + moodRows(store) + listOf(
     RowSpec("In Cinemas Now", "/movie/now_playing?region=GB", "movie"),
     RowSpec("New Episodes This Week", "/tv/on_the_air", "tv"),
-    RowSpec("Top Rated Films", "/movie/top_rated", "movie"),
+    RowSpec("Top Rated Movies", "/movie/top_rated", "movie"),
   ) + popular).distinctBy { it.title }
 }
 
 /** Rows by feel rather than genre. "Something Different" is a new genre each launch. */
 fun moodRows(store: Store): List<RowSpec> {
-  val different = listOf(37 to "Westerns", 10752 to "War Films", 36 to "History", 10402 to "Musicals & Music", 9648 to "Mysteries", 14 to "Fantasy", 99 to "Documentaries", 16 to "Animated Films", 10749 to "Romance").random()
+  val different = listOf(37 to "Westerns", 10752 to "War Movies", 36 to "History", 10402 to "Musicals & Music", 9648 to "Mysteries", 14 to "Fantasy", 99 to "Documentaries", 16 to "Animated Movies", 10749 to "Romance").random()
   val comfort = RowSpec("Comfort Rewatch", "", null) { t ->
     // Things you've finished before: films, and series you last watched over three months ago.
     val films = (store.traktWatched().filter { it.startsWith("movie:") } + store.watches().filter { it.finished && it.season == null }.map { "movie:${it.item.id}" })
@@ -536,7 +536,7 @@ val DISCOVER_ROWS = listOf(
   RowSpec("Thrillers", "/discover/movie?with_genres=53", "movie"),
   RowSpec("Horror", "/discover/movie?with_genres=27", "movie"),
   RowSpec("Crime Series", "/discover/tv?with_genres=80", "tv"),
-  RowSpec("Anime Films", "/discover/movie?with_genres=16&with_origin_country=JP", "movie"),
+  RowSpec("Anime Movies", "/discover/movie?with_genres=16&with_origin_country=JP", "movie"),
   RowSpec("Family", "/discover/movie?with_genres=10751", "movie"),
   RowSpec("Documentaries", "/discover/movie?with_genres=99", "movie"),
 )

@@ -67,7 +67,7 @@ object Web {
       val kw = d.optJSONObject("keywords")?.let { it.optJSONArray("keywords") ?: it.optJSONArray("results") }?.objects().orEmpty().take(6)
         .map { Branch("Theme", Node.Theme(it.optInt("id"), it.optString("name"))) }
       val recs = d.optJSONObject("recommendations")?.optJSONArray("results")?.objects().orEmpty().mapNotNull { Tmdb.item(it, null) }
-      Hub(if (i.type == "tv") "Series" else "Film", i.title, d.optString("overview"), i.backdrop, img(i.poster, "w342"),
+      Hub(if (i.type == "tv") "Series" else "Movie", i.title, d.optString("overview"), i.backdrop, img(i.poster, "w342"),
         makers + stars + music + franchise + genres + kw, t.safe(recs), "If you like this")
     }
     is Node.Person -> {
@@ -89,7 +89,7 @@ object Web {
       val col = t.get("/collection/${node.id}")
       val parts = col.optJSONArray("parts")?.objects().orEmpty().sortedBy { it.optString("release_date").ifEmpty { "9999" } }
       Hub("Franchise", node.name, col.optString("overview"), col.str("backdrop_path"), img(col.str("poster_path"), "w342"),
-        commonGenres(t, parts), t.safe(parts.mapNotNull { Tmdb.item(it, "movie") }), "Every film, in release order")
+        commonGenres(t, parts), t.safe(parts.mapNotNull { Tmdb.item(it, "movie") }), "Every movie, in release order")
     }
     is Node.Theme -> {
       val raw = t.get("/discover/movie?with_keywords=${node.id}&vote_count.gte=100&sort_by=popularity.desc").optJSONArray("results")?.objects().orEmpty().map { it.put("media_type", "movie") } +

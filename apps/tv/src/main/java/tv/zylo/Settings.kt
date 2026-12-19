@@ -115,8 +115,8 @@ fun SetupScreen(store: Store, done: () -> Unit) {
       panel?.let { it(); return@Box }
       when (step) {
         0 -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-          Header("Welcome to Zylo", "Start with a TMDB key: it's free and gives Zylo its film and TV details and artwork. Sign up at themoviedb.org, then go to Settings > API and copy the 32-character API key. The Google TV app on your phone works as a keyboard.")
-          ServiceCard(store, "tmdb", "TMDB", "Film and TV details, artwork and trailers. Required.", "TM", { store.tmdb }, { store.tmdb = it },
+          Header("Welcome to Zylo", "Start with a TMDB key: it's free and gives Zylo its movie and TV details and artwork. Sign up at themoviedb.org, then go to Settings > API and copy the 32-character API key. The Google TV app on your phone works as a keyboard.")
+          ServiceCard(store, "tmdb", "TMDB", "Movie and TV details, artwork and trailers. Required.", "TM", { store.tmdb }, { store.tmdb = it },
             connect = Modifier.focusRequester(connect), saved = { hasKey = store.tmdb.isNotBlank() })
         }
         1 -> Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -401,7 +401,7 @@ private fun AccountRow(tile: String, name: String, text: String, warn: Boolean, 
 private fun Integrations(store: Store, open: ((@Composable (close: () -> Unit) -> Unit)?) -> Unit) {
   Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Header("Integrations", "Connect your accounts. Zylo tests each one before showing it as connected.")
-    ServiceCard(store, "tmdb", "TMDB", "Film and TV details, artwork and trailers. Required.", "TM", { store.tmdb }, { store.tmdb = it })
+    ServiceCard(store, "tmdb", "TMDB", "Movie and TV details, artwork and trailers. Required.", "TM", { store.tmdb }, { store.tmdb = it })
     ServiceCard(store, "fanart", "fanart.tv", "Title logos, clean backgrounds and landscape art. Optional: a free personal API key from fanart.tv.", "FA",
       { store.str("fanart_key") }, { store.put("fanart_key", it) })
     TraktCard(store) { clientId -> open { close -> TraktConnect(store, clientId, close) } }
@@ -500,7 +500,7 @@ private fun MediaServers(store: Store, open: ((@Composable (close: () -> Unit) -
   val plex = remember(tick) { Plex.from(store) }
   val jellyfin = remember(tick) { Jellyfin.from(store) }
   Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Header("Media Servers", "Play films and episodes from your own server. They're listed first in Choose Source as Personal Library.")
+    Header("Media Servers", "Play movies and episodes from your own server. They're listed first in Choose Source as Personal Library.")
     AccountRow("PX", "Plex", if (plex != null) "Connected to ${plex.name}." else "Sign in with a code at plex.tv/link; Zylo finds your server.",
       false, if (plex != null) "Connected" else "Not connected", if (plex != null) Z.Success else Z.Muted) {
       if (plex == null) ZButton("Connect", { open { close -> PlexConnect(store) { close(); tick++ } } }, primary = false)
@@ -981,7 +981,7 @@ private fun About(store: Store) = Column(Modifier.verticalScroll(rememberScrollS
   Text("One interface. Your entire media world.", Modifier.padding(top = 14.dp), style = MaterialTheme.typography.titleLarge, color = Z.Text2)
   Text("Version ${BuildConfig.VERSION_NAME}", Modifier.padding(top = 24.dp), style = MaterialTheme.typography.bodyMedium, color = Z.Text2)
   Text(
-    "Film and TV information and artwork come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    "Movie and TV information and artwork come from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.",
     Modifier.padding(top = 8.dp).fillMaxWidth(0.8f), style = MaterialTheme.typography.bodySmall, color = Z.Muted,
   )
   androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.tmdb_logo), "TMDB", Modifier.padding(top = 10.dp).height(36.dp))

@@ -242,7 +242,7 @@ object DoubleFeature {
       .sortedByDescending { it.optDouble("vote_average") }.firstNotNullOfOrNull { Tmdb.item(it, "movie") } ?: return null
     val name = dir.optString("name")
     val (first, second) = listOf(seed, other).sortedBy { it.year }
-    return Pairing("The ${name.substringAfterLast(' ')} Double", "Two films by $name, ${second.year.toIntOrNull()?.minus(first.year.toIntOrNull() ?: 0)?.let { "$it years apart" } ?: "side by side"}. Watch how the same eye changes.",
+    return Pairing("The ${name.substringAfterLast(' ')} Double", "Two movies by $name, ${second.year.toIntOrNull()?.minus(first.year.toIntOrNull() ?: 0)?.let { "$it years apart" } ?: "side by side"}. Watch how the same eye changes.",
       first, second, "${first.year}  ·  the earlier one", "${second.year}  ·  the later one")
   }
 
@@ -269,7 +269,7 @@ object DoubleFeature {
     val a = pool.firstOrNull() ?: return null
     val ga = genreIds(a.second).firstOrNull()
     val b = pool.drop(1).firstOrNull { genreIds(it.second).firstOrNull() != ga } ?: return null
-    val (na, nb) = listOf(a, b).map { genres[genreIds(it.second).firstOrNull()]?.lowercase() ?: "film" }
+    val (na, nb) = listOf(a, b).map { genres[genreIds(it.second).firstOrNull()]?.lowercase() ?: "movie" }
     val topic = subject.substringBefore(" (").replaceFirstChar(Char::uppercase)
     return Pairing("Two Sides of $topic", "${a.first.title} and ${b.first.title} both take on ${subject.substringBefore(" (")}, one as a $na, the other as a $nb.",
       a.first, b.first, "The $na", "The $nb")
@@ -486,7 +486,7 @@ fun HelpMePage(type: String, nav: Nav) {
   LaunchedEffect(Unit) { delay(80); runCatching { first.requestFocus() } }
   Column(Modifier.fillMaxSize().padding(horizontal = Z.Pad * 2), verticalArrangement = Arrangement.Center) {
     Text("Help me choose", style = MaterialTheme.typography.displaySmall)
-    Text("Two ways to find tonight's ${if (type == "movie") "film" else if (type == "anime") "anime" else "series"}.", Modifier.padding(top = 6.dp, bottom = 26.dp), style = MaterialTheme.typography.bodyLarge, color = Z.Text2)
+    Text("Two ways to find tonight's ${if (type == "movie") "movie" else if (type == "anime") "anime" else "series"}.", Modifier.padding(top = 6.dp, bottom = 26.dp), style = MaterialTheme.typography.bodyLarge, color = Z.Text2)
     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
       listOf(Triple("Pick for Me", "Answer five quick questions about mood, era and more. Zylo picks, and you can re-roll.", { nav.replace(Screen.Quiz(type)) }),
         Triple("This or That", "Two at a time: keep the one you'd rather watch. It learns as you go until one is left.", { nav.replace(Screen.ThisOrThat(type)) }))
@@ -530,7 +530,7 @@ fun timeMachine(store: Store, y: Int): YearPack {
     .groupBy { it.optInt("id") }.values.sortedByDescending { g -> g.size * 10 + g.first().optDouble("popularity") }.take(14).map { it.first() }
   fun wiki(page: String) = runCatching { getJson("https://en.wikipedia.org/api/rest_v1/page/summary/${enc(page)}").str("extract") }.getOrNull()
   return YearPack(listOf(
-    Shelf("Biggest films of $y", "The box office, top down.", biggest),
+    Shelf("Biggest movies of $y", "The box office, top down.", biggest),
     Shelf("On TV in $y", "What was airing.", tv),
     Shelf("Anime of $y", "Series that started that year.", anime),
     Shelf("Hidden gems of $y", "Great, and somehow missed.", gems),
@@ -618,7 +618,7 @@ fun blindDate(store: Store): BlindDate? {
       d.str("original_language")?.takeIf { it != "en" }?.let { "Not in English: ${languageName(it)}" },
       Tmdb.certification(d)?.let { "Rated $it" },
       "Rated %.1f from %,d ratings".format(d.optDouble("vote_average"), d.optInt("vote_count")),
-      director?.let { dir -> runCatching { t.get("/person/${dir.optInt("id")}/movie_credits").optJSONArray("crew")?.objects()?.count { it.optString("job") == "Director" } }.getOrNull()?.let { "Its director has made $it films" } },
+      director?.let { dir -> runCatching { t.get("/person/${dir.optInt("id")}/movie_credits").optJSONArray("crew")?.objects()?.count { it.optString("job") == "Director" } }.getOrNull()?.let { "Its director has made $it movies" } },
       d.optJSONObject("keywords")?.optJSONArray("keywords")?.objects()?.map { it.optString("name") }?.filter { k -> names.none { k.contains(it, true) } }?.shuffled()?.take(3)
         ?.takeIf { it.isNotEmpty() }?.let { "Themes: ${it.joinToString(", ")}" },
     )
@@ -641,7 +641,7 @@ fun BlindDatePage(store: Store, nav: Nav) {
   AnimatedContent(revealed, label = "reveal") { shown ->
     if (!shown) Column(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF3A0A12), Z.Bg))).padding(horizontal = Z.Pad * 2, vertical = 40.dp), verticalArrangement = Arrangement.Center) {
       Text("BLIND DATE", style = MaterialTheme.typography.labelLarge, color = Z.Red)
-      Text("A film picked for you. No title, no poster, no faces.", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.headlineSmall)
+      Text("A movie picked for you. No title, no poster, no faces.", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.headlineSmall)
       Row(Modifier.padding(top = 22.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         (d.genres.take(3) + listOfNotNull(d.runtime.takeIf { it > 0 }?.let { "${it / 60}h ${it % 60}m" }, d.decade.ifEmpty { null })).forEach {
           Text(it, Modifier.background(Z.Card, Z.Small).padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge)
@@ -687,36 +687,36 @@ private fun modeGroups(store: Store): List<ModeGroup> {
   val kids = store.profile.kids != null
   return listOf(
     ModeGroup("Decide together", listOf(
-      Mode("Movie Night Match", "Everyone swipes on their phone; one film wins.",
-        "Everyone scans a code and swipes on their phone. The first film or series you all say yes to wins.") { it.push(Screen.MovieNight) },
+      Mode("Movie Night Match", "Everyone swipes on their phone; one movie wins.",
+        "Everyone scans a code and swipes on their phone. The first movie or series you all say yes to wins.") { it.push(Screen.MovieNight) },
       Mode("Trivia Night", "Quiz on the TV, answers on phones.",
-        "Everyone scans a code and plays along on their phone: trailers, songs, film, TV, anime and more, then picks to watch from the quiz.") { it.push(Screen.Trivia) },
+        "Everyone scans a code and plays along on their phone: trailers, songs, movie, TV, anime and more, then picks to watch from the quiz.") { it.push(Screen.Trivia) },
       Mode("Help Me Choose", "A quick quiz, or This or That until one is left.",
         "Five questions and a reveal, or two titles at a time until only one is left.") { it.push(Screen.HelpMe("movie")) },
-      Mode("Blind Date", "A film from clues alone. Commit, then see it.",
-        "A film picked for you with only clues to go on. Commit to it, then it's revealed.") { it.push(Screen.BlindDate) },
-      Mode("Double Feature", "Two films that belong together, and why.",
-        "Two films that belong together: same director, original and remake, light then dark. Each pair comes with the reason.") { it.push(Screen.DoubleFeature) },
+      Mode("Blind Date", "A movie from clues alone. Commit, then see it.",
+        "A movie picked for you with only clues to go on. Commit to it, then it's revealed.") { it.push(Screen.BlindDate) },
+      Mode("Double Feature", "Two movies that belong together, and why.",
+        "Two movies that belong together: same director, original and remake, light then dark. Each pair comes with the reason.") { it.push(Screen.DoubleFeature) },
     )),
     ModeGroup("Go deeper", listOf(
-      Mode("Rabbit Hole", "Follow films, people and themes as far as they go.",
-        "Jump from a film to its director, cast, composer, genres and themes, and on from each of those. Back retraces the trail.") { it.push(Screen.RabbitStart) },
+      Mode("Rabbit Hole", "Follow movies, people and themes as far as they go.",
+        "Jump from a movie to its director, cast, composer, genres and themes, and on from each of those. Back retraces the trail.") { it.push(Screen.RabbitStart) },
       Mode("Deep Cuts", "Things almost nobody has seen.",
         "Case files on the overlooked: acclaimed but unseen, tiny but brilliant, world cinema, forgotten classics, cancelled series.") { it.push(Screen.DeepCuts) },
-      Mode("Franchise Journeys", "Every film and series in a universe, in order.",
-        "Every film and series in a universe, in recommended, story or release order, with the spin-offs and what's coming.") { it.push(Screen.Franchises) },
+      Mode("Franchise Journeys", "Every movie and series in a universe, in order.",
+        "Every movie and series in a universe, in recommended, story or release order, with the spin-offs and what's coming.") { it.push(Screen.Franchises) },
       Mode("Moodboard", "Pick a feeling, not a genre.",
         "Pick a feeling, not a genre: Rainy Sunday, Late-Night Paranoia, Existential Sci-Fi and more.") { it.push(Screen.Moodboard) },
       Mode("Time Machine", "Go back to any year from 1950.",
-        "Any year from 1950: its biggest films, TV, anime, faces, music and news, and the gems it hid.") { it.push(Screen.TimeMachine) },
+        "Any year from 1950: its biggest movies, TV, anime, faces, music and news, and the gems it hid.") { it.push(Screen.TimeMachine) },
     )),
     ModeGroup("Keep track", listOfNotNull(
       Mode("Watch Challenges", "Curated lists that tick themselves off.",
         "Curated lists to complete, ticked off automatically from everything you watch, here or on Trakt.") { it.push(Screen.Challenges) },
       Mode("Calendar", "What's out in the next four weeks.",
-        "New episodes and films over the next four weeks, with reminders on the day.") { it.push(Screen.Calendar) },
+        "New episodes and movies over the next four weeks, with reminders on the day.") { it.push(Screen.Calendar) },
       Mode("Your ${Calendar.getInstance().get(Calendar.YEAR)} Wrapped", "Your year, from Trakt.",
-        "Your year from Trakt: hours watched, films and episodes, your biggest binge, top genres and busiest month.") { it.push(Screen.Wrapped) }
+        "Your year from Trakt: hours watched, movies and episodes, your biggest binge, top genres and busiest month.") { it.push(Screen.Wrapped) }
         .takeIf { Trakt.connected(store) && !kids },
     )),
   )

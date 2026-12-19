@@ -79,7 +79,7 @@ fun quiz(type: String): List<Question> {
     )),
     if (!tv) Question("How long have you got?", listOf(
       Answer("Quick one", "Under 100 minutes", "&with_runtime.lte=100"),
-      Answer("A proper film", "Around two hours", "&with_runtime.gte=95&with_runtime.lte=135"),
+      Answer("A proper movie", "Around two hours", "&with_runtime.gte=95&with_runtime.lte=135"),
       Answer("Settle in", "Epic, 2½ hours+", "&with_runtime.gte=140"),
       Answer("Doesn't matter", "Any length"),
     )) else Question("Finished, or still going?", listOf(

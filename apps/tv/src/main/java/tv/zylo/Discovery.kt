@@ -236,7 +236,7 @@ object EpisodeCalendar {
         val id = o.optJSONObject("movie")?.optJSONObject("ids")?.optInt("tmdb")?.takeIf { it > 0 } ?: return@mapNotNull null
         val at = parseIso(o.optString("released"))
         val item = runCatching { Tmdb.item(t.preview(Item("movie", id, "", null, null, "", ""))!!, "movie") }.getOrNull() ?: return@mapNotNull null
-        Upcoming(ymd(at), at, item, "Film release")
+        Upcoming(ymd(at), at, item, "Movie release")
       }
       eps + movies
     } else {
@@ -279,7 +279,7 @@ fun CalendarPage(store: Store, nav: Nav) {
   val today = ymd(System.currentTimeMillis())
   Column(Modifier.fillMaxSize().padding(top = 36.dp)) {
     Text("Calendar", Modifier.padding(horizontal = Z.Pad), style = MaterialTheme.typography.displaySmall)
-    Text((if (Trakt.connected(store)) "New episodes of your shows and films on your Trakt lists" else "New episodes of the series you're watching") +
+    Text((if (Trakt.connected(store)) "New episodes of your shows and movies on your Trakt lists" else "New episodes of the series you're watching") +
       " over the next four weeks. OK opens it; hold OK for a reminder on the day.", Modifier.padding(horizontal = Z.Pad, vertical = 6.dp), style = MaterialTheme.typography.bodyMedium, color = Z.Text2)
     when {
       list == null -> Loading(null)
@@ -424,8 +424,8 @@ fun WrappedPage(store: Store, nav: Nav) {
   fun plural(v: Int, one: String, many: String) = if (v == 1) one else many
   // One big number per slide, rolling up while the year's artwork lights behind it. Left/Right (or OK) to move.
   val slides = listOfNotNull(
-    WrapSlide(wr.hours, plural(wr.hours, " hour", " hours"), "of films and TV in ${wr.year}. That's ${"%.1f".format(wr.hours / 24f)} days."),
-    WrapSlide(wr.films, plural(wr.films, " film", " films"),
+    WrapSlide(wr.hours, plural(wr.hours, " hour", " hours"), "of movies and TV in ${wr.year}. That's ${"%.1f".format(wr.hours / 24f)} days."),
+    WrapSlide(wr.films, plural(wr.films, " movie", " movies"),
       wr.rewatch?.let { "including ${it.first}, ${it.second} times over. Your most rewatched." } ?: "watched this year.", backdrop(wr.rewatch?.first)),
     WrapSlide(wr.episodes, plural(wr.episodes, " episode", " episodes"),
       wr.topShow?.let { "and ${it.second} of them were ${it.first}." } ?: "of TV this year.", backdrop(wr.topShow?.first)),

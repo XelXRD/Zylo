@@ -137,7 +137,7 @@ fun MovieNightPage(store: Store, nav: Nav) {
       Text("Everyone scans the code and swipes on their phone. The first one you all say yes to is the match.",
         Modifier.padding(top = 8.dp).fillMaxWidth(0.9f), style = MaterialTheme.typography.bodyLarge, color = Z.Text2)
       Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Chip("Films", type == "movie") { type = "movie" }
+        Chip("Movies", type == "movie") { type = "movie" }
         Chip("Series", type == "tv") { type = "tv" }
       }
       Text("Who's in", Modifier.padding(top = 26.dp), style = MaterialTheme.typography.titleMedium)

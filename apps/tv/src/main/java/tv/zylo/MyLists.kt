@@ -143,7 +143,7 @@ class MyListsState(private val store: Store) {
   var picked = false // a chip was just chosen: focus stays on it while the view changes
 
   private fun emptyText(v: ListView) = when (v) {
-    ListView.Lists -> "Nothing saved yet. Choose My List on any film or series to save it here."
+    ListView.Lists -> "Nothing saved yet. Choose My List on any movie or series to save it here."
     ListView.Anime -> "Nothing on your anime lists yet."
     else -> "Couldn't reach Trakt. Check the internet connection."
   }
