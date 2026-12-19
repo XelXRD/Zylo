@@ -7,7 +7,8 @@
   <application android:largeHeap="true" android:label="Zylo" android:icon="@mipmap/icon" android:banner="@drawable/banner"
       android:usesCleartextTraffic="true" android:theme="@style/Zylo">
     <!-- icon: the wide banner, because Fire TV draws the launching activity's icon in a 16:9 tile (a square one sat cropped
-         in the middle). Android TV uses the banner anyway; system settings keep the square application icon. -->
+         in the middle). Android TV uses the banner anyway; system settings keep the square application icon.
+         Both are plain PNGs: Fire TV's home screen draws an adaptive (XML) icon as nothing for apps not from its store. -->
     <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="landscape" android:icon="@drawable/banner"
         android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation" android:launchMode="singleTask">
       <intent-filter>

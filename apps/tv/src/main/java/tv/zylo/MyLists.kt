@@ -1,4 +1,4 @@
-// My Lists: one view at a time (Series, Films, Your Lists, Featured, Anime), picked with chips at the top. Each view's rows
+// My Lists: one view at a time (Series, Movies, Your Lists, Featured, Anime), picked with chips at the top. Each view's rows
 // load as you reach them, from copies kept on the TV that are refreshed only when Trakt says they changed. Any row here
 // can be pinned to Home (hold OK on a title), so every row is described by an id that Home can rebuild it from.
 package tv.zylo
@@ -23,7 +23,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class ListView(val label: String) { Series("Series"), Films("Films"), Lists("Your Lists"), Featured("Featured"), Anime("Anime") }
+enum class ListView(val label: String) { Series("Series"), Films("Movies"), Lists("Your Lists"), Featured("Featured"), Anime("Anime") }
 
 /** The views this profile has: Series and Films need a Trakt sign-in, Featured only the Client ID, Anime a tracker. */
 fun listViews(store: Store): List<ListView> = buildList {
